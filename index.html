@@ -183,6 +183,19 @@
       </div>
     </div>
 
+    <!-- BANDEAU D'AVERTISSEMENT DÉFAUT TERRAIN / DÉRIVE (Sans coupure sécurité) -->
+    <div id="fieldFaultBanner" class="hidden bg-amber-950/85 border-b border-amber-500/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="font-mono text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">DÉFAUT TERRAIN ACTIF</span>
+        <p id="fieldFaultBannerText" class="text-sm font-medium text-amber-100">Dérive ou anomalie d'organe simulée sur le circuit Air-Air DX.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="acknowledgeAndResetAlarms()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow transition">
+          Acquitter & Réarmer Défaut
+        </button>
+      </div>
+    </div>
+
     <!-- HEADER INDUSTRIEL GTB -->
     <header class="bg-[#111827] border-b border-slate-800 sticky top-0 z-30 shadow-lg shadow-black/40">
       <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
@@ -736,24 +749,55 @@
             </div>
 
             <!-- Simulateur d'incidents terrain -->
-            <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-3">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Simulateur de Défauts Terrain PAC Air-Air (Tests Sécurité GTB)</span>
-                <button onclick="resetFaultCondition()" class="text-xs text-cyan-400 hover:underline font-medium">Rétablir conditions saines</button>
+            <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-3 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Simulateur de Défauts Terrain PAC Air-Air (Tests Sécurité GTB & Cas Pratiques)</span>
+                <button onclick="acknowledgeAndResetAlarms()" class="text-xs text-cyan-400 hover:underline font-medium">Rétablir conditions saines</button>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="injectFault('HP_TRIP')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
-                  ⚡ Déclenchement HP (&gt;38 bar)
-                </button>
-                <button onclick="injectFault('AIRFLOW_LOSS')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
-                  🌀 Défaut Ventilateur Intérieur DX
-                </button>
-                <button onclick="injectFault('ANTIFREEZE')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
-                  ❄ Alarme Antigel Batterie DX
-                </button>
-                <button onclick="injectFault('GAS_LEAK')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
-                  ☣ Fuite Fluide R32
-                </button>
+
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-red-400 font-bold block mb-1.5">1. Sécurités Critiques (Coupure Compresseur & Verrouillage)</span>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="injectFault('HP_TRIP')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                    ⚡ Coupure HP (&gt;38 bar)
+                  </button>
+                  <button onclick="injectFault('AIRFLOW_LOSS')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                    🌀 Défaut Débit d'Air / Ventilation
+                  </button>
+                  <button onclick="injectFault('ANTIFREEZE')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                    ❄ Sécurité Antigel / Givrage Batterie
+                  </button>
+                  <button onclick="injectFault('COMP_THERMAL')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                    🔥 Défaut Thermique Compresseur
+                  </button>
+                  <button onclick="injectFault('GAS_LEAK')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                    ☣ Fuite Fluide R32
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold block mb-1.5">2. Défauts Terrain & Scénarios Cas Pratiques (Impact Thermodynamique & Aéraulique)</span>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="injectFault('LOW_CHARGE')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    💧 Manque Charge R32 (Micro-fuite)
+                  </button>
+                  <button onclick="injectFault('EEV_STUCK')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    🔧 Détendeur EEV Bloqué / Grippé
+                  </button>
+                  <button onclick="injectFault('V4V_BYPASS')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    ⇄ Vanne 4 Voies Bloquée / Fuite HP-BP
+                  </button>
+                  <button onclick="injectFault('COIL_ICING')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    🧊 Givrage Sévère Batterie Ext. (Chaud)
+                  </button>
+                  <button onclick="injectFault('SENSOR_DRIFT')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    🌡 Dérive Sonde Reprise (+4 K)
+                  </button>
+                  <button onclick="injectFault('FILTER_FOULING')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 transition">
+                    🧱 Encrassement Filtres / Chute Débit Air
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1017,7 +1061,9 @@
       copSamplesCount: 1,
 
       // Défauts & Sécurités
-      activeFault: null, // null | 'HP_TRIP' | 'AIRFLOW_LOSS' | 'ANTIFREEZE' | 'GAS_LEAK'
+      // Critiques (coupure) : 'HP_TRIP' | 'AIRFLOW_LOSS' | 'ANTIFREEZE' | 'COMP_THERMAL' | 'GAS_LEAK'
+      // Terrain (dérives/pannes) : 'LOW_CHARGE' | 'EEV_STUCK' | 'V4V_BYPASS' | 'COIL_ICING' | 'SENSOR_DRIFT' | 'FILTER_FOULING'
+      activeFault: null,
       safetyLatched: false,
       safeties: {
         hpSwitch: true,
@@ -1336,38 +1382,42 @@
         : state.heatSetpoint + mCfg.offsetHeat;
 
       // 3. Gestion des sécurités et défauts injectés
-      state.safeties = {
-        hpSwitch: state.activeFault !== 'HP_TRIP',
-        bpSwitch: true,
-        airflowSwitch: state.activeFault !== 'AIRFLOW_LOSS',
-        antifreeze: state.activeFault !== 'ANTIFREEZE',
-        compThermal: true,
-        gasDetector: state.activeFault !== 'GAS_LEAK'
-      };
-
-      const isCriticalFault = ['HP_TRIP', 'AIRFLOW_LOSS', 'ANTIFREEZE', 'GAS_LEAK'].includes(state.activeFault);
+      const criticalFaults = ['HP_TRIP', 'AIRFLOW_LOSS', 'ANTIFREEZE', 'COMP_THERMAL', 'GAS_LEAK'];
+      const isCriticalFault = criticalFaults.includes(state.activeFault);
       if (isCriticalFault) {
         state.safetyLatched = true;
       }
 
+      state.safeties = {
+        hpSwitch: state.activeFault !== 'HP_TRIP',
+        bpSwitch: state.activeFault !== 'LOW_CHARGE',
+        airflowSwitch: state.activeFault !== 'AIRFLOW_LOSS',
+        antifreeze: state.activeFault !== 'ANTIFREEZE',
+        compThermal: state.activeFault !== 'COMP_THERMAL',
+        gasDetector: state.activeFault !== 'GAS_LEAK'
+      };
+
       const noise = (amp = 0.15) => (Math.random() - 0.5) * 2 * amp;
 
-      // Débit d'air unité intérieure DX
+      // Débit d'air unité intérieure DX (avec impact défauts ventilation / encrassement filtres)
       if (state.activeFault === 'AIRFLOW_LOSS') {
         state.airFlow = 0;
+      } else if (state.activeFault === 'FILTER_FOULING') {
+        state.airFlow = Math.round(4800 * mCfg.flowFactor * 0.52 + noise(25));
       } else {
         state.airFlow = Math.round(4800 * mCfg.flowFactor + noise(35));
       }
 
-      // Température reprise ambiance
-      state.airReturnTemp = +((activeAmbientSetpoint + (state.effectiveCycle === 'COOL' ? +0.5 : -0.4)) + noise(0.1)).toFixed(1);
+      // Température reprise ambiance (avec dérive +4.0 K si SENSOR_DRIFT actif)
+      const sensorOffset = state.activeFault === 'SENSOR_DRIFT' ? 4.0 : 0.0;
+      state.airReturnTemp = +((activeAmbientSetpoint + (state.effectiveCycle === 'COOL' ? +0.5 : -0.4) + sensorOffset) + noise(0.1)).toFixed(1);
 
-      // 4. Si groupe verrouillé en arrêt sécurité
+      // 4. Si groupe verrouillé en arrêt sécurité critique
       if (state.safetyLatched) {
         state.compSpeed = 0;
         state.eevOpening = 0;
         state.thermalPowerKw = 0;
-        state.elecPowerKw = state.activeFault === 'AIRFLOW_LOSS' ? 0.05 : 0.45; // Ventilateur intérieur seul
+        state.elecPowerKw = state.activeFault === 'AIRFLOW_LOSS' ? 0.05 : 0.45;
         state.cop = 0;
         state.airSupplyTemp = state.airReturnTemp;
         state.airDeltaT = 0.0;
@@ -1381,22 +1431,43 @@
         return;
       }
 
-      // 5. Fonctionnement normal PAC Air-Air DX
-      const targetDeltaT = (state.effectiveCycle === 'COOL' ? 10.5 : 14.0) * Math.pow(mCfg.loadFactor, 0.45);
+      // 5. Fonctionnement PAC Air-Air DX (nominal ou avec défaut terrain actif)
+      let targetDeltaT = (state.effectiveCycle === 'COOL' ? 10.5 : 14.0) * Math.pow(mCfg.loadFactor, 0.45);
+      let powerMultiplier = 1.0;
+
+      if (state.activeFault === 'FILTER_FOULING') {
+        targetDeltaT *= state.effectiveCycle === 'HEAT' ? 1.65 : 0.72;
+        powerMultiplier = 0.78;
+      } else if (state.activeFault === 'LOW_CHARGE') {
+        targetDeltaT *= 0.45;
+        powerMultiplier = 0.52;
+      } else if (state.activeFault === 'EEV_STUCK') {
+        targetDeltaT *= 0.55;
+        powerMultiplier = 0.60;
+      } else if (state.activeFault === 'V4V_BYPASS') {
+        targetDeltaT *= 0.12;
+        powerMultiplier = 0.25;
+      } else if (state.activeFault === 'COIL_ICING' && state.effectiveCycle === 'HEAT') {
+        targetDeltaT *= 0.52;
+        powerMultiplier = 0.58;
+      } else if (state.activeFault === 'SENSOR_DRIFT') {
+        // La sonde lit +4 K plus chaud : en froid elle demande plus, en chaud elle réduit/coupe
+        powerMultiplier = state.effectiveCycle === 'COOL' ? 1.15 : 0.25;
+        targetDeltaT *= state.effectiveCycle === 'COOL' ? 1.15 : 0.30;
+      }
+
       state.airSupplyTemp = +(state.effectiveCycle === 'COOL'
         ? state.airReturnTemp - targetDeltaT + noise(0.1)
         : state.airReturnTemp + targetDeltaT + noise(0.1)).toFixed(1);
       state.airDeltaT = +(Math.abs(state.airReturnTemp - state.airSupplyTemp)).toFixed(1);
 
-      // Puissance thermique totale sur l'air : P(kW) = 0.34 * Qv(m3/h) * ΔT / 1000 * facteur_latent
       const latentFactor = state.effectiveCycle === 'COOL' ? 1.24 : 1.0;
-      const calcPowerKw = (0.34 * state.airFlow * state.airDeltaT * latentFactor) / 1000;
-      state.thermalPowerKw = +(Math.max(4.5, Math.min(35.0, calcPowerKw + noise(0.25)))).toFixed(1);
+      const calcPowerKw = ((0.34 * state.airFlow * state.airDeltaT * latentFactor) / 1000) * powerMultiplier;
+      state.thermalPowerKw = +(Math.max(1.2, Math.min(35.0, calcPowerKw + noise(0.2)))).toFixed(1);
 
-      const nominalCap = 28.0; // kW nominal PAC Air-Air DX
+      const nominalCap = 28.0;
       state.compSpeed = Math.round(Math.max(25, Math.min(100, (state.thermalPowerKw / nominalCap) * 100)));
 
-      // Grandeurs thermodynamiques R32 sur batterie DX
       if (state.effectiveCycle === 'COOL') {
         state.evapTemp = +(state.airSupplyTemp - 9.6 + noise(0.15)).toFixed(1);
         state.condTemp = +(state.extTemp + 13.8 + noise(0.2)).toFixed(1);
@@ -1405,22 +1476,51 @@
         state.evapTemp = +(state.extTemp - 6.8 + noise(0.2)).toFixed(1);
       }
 
+      state.superheat = +(6.1 + noise(0.18)).toFixed(1);
+      state.subcooling = +(4.9 + noise(0.15)).toFixed(1);
+      state.eevOpening = Math.round(Math.max(25, Math.min(98, state.compSpeed * 0.82)));
+
+      // Ajustements physiques spécifiques aux défauts terrain
+      if (state.activeFault === 'LOW_CHARGE') {
+        state.evapTemp = +(-4.2 + noise(0.25)).toFixed(1);
+        state.superheat = +(15.8 + noise(0.4)).toFixed(1);
+        state.subcooling = +(0.8 + noise(0.2)).toFixed(1);
+        state.eevOpening = 100;
+      } else if (state.activeFault === 'EEV_STUCK') {
+        state.evapTemp = +(-5.5 + noise(0.25)).toFixed(1);
+        state.superheat = +(17.4 + noise(0.4)).toFixed(1);
+        state.subcooling = +(8.5 + noise(0.3)).toFixed(1);
+        state.eevOpening = 12;
+      } else if (state.activeFault === 'V4V_BYPASS') {
+        state.condTemp = +(31.5 + noise(0.2)).toFixed(1);
+        state.evapTemp = +(20.5 + noise(0.2)).toFixed(1);
+        state.superheat = +(11.2 + noise(0.3)).toFixed(1);
+        state.subcooling = +(1.2 + noise(0.2)).toFixed(1);
+      } else if (state.activeFault === 'COIL_ICING') {
+        state.evapTemp = +(-11.5 + noise(0.3)).toFixed(1);
+        state.superheat = +(3.2 + noise(0.25)).toFixed(1);
+      } else if (state.activeFault === 'FILTER_FOULING' && state.effectiveCycle === 'HEAT') {
+        state.condTemp = +(55.8 + noise(0.25)).toFixed(1);
+      }
+
       const tempToR32Bar = (t) => +(7.95 + 0.31 * t + 0.0042 * t * t).toFixed(1);
       state.hpPressure = tempToR32Bar(state.condTemp);
       state.bpPressure = Math.max(4.5, tempToR32Bar(state.evapTemp));
+
+      if (state.activeFault === 'V4V_BYPASS') {
+        state.hpPressure = +(16.4 + noise(0.2)).toFixed(1);
+        state.bpPressure = +(13.6 + noise(0.2)).toFixed(1);
+      }
 
       if (state.hpPressure >= state.hpMaxThreshold) {
         injectFault('HP_TRIP');
         return;
       }
 
-      state.superheat = +(6.1 + noise(0.18)).toFixed(1);
-      state.subcooling = +(4.9 + noise(0.15)).toFixed(1);
-      state.eevOpening = Math.round(Math.max(25, Math.min(98, state.compSpeed * 0.82)));
-
-      const lift = Math.max(18, state.condTemp - state.evapTemp);
+      const lift = Math.max(12, state.condTemp - state.evapTemp);
       const baseEfficiency = state.effectiveCycle === 'COOL' ? 156 / lift : (166 / lift) + 0.35;
-      state.cop = +(Math.max(1.85, Math.min(5.35, baseEfficiency + noise(0.04)))).toFixed(2);
+      const faultCopPenalty = state.activeFault ? 0.68 : 1.0;
+      state.cop = +(Math.max(1.35, Math.min(5.35, (baseEfficiency * faultCopPenalty) + noise(0.04)))).toFixed(2);
 
       state.elecPowerKw = +(state.thermalPowerKw / state.cop).toFixed(1);
       state.cumulativeKwh = +(state.cumulativeKwh + (state.elecPowerKw * dtSeconds) / 3600).toFixed(2);
@@ -1434,6 +1534,7 @@
     function updateUI() {
       const isCool = state.effectiveCycle === 'COOL';
       const isFault = state.safetyLatched;
+      const hasFieldFault = Boolean(state.activeFault) && !isFault;
 
       document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('fr-FR');
 
@@ -1441,6 +1542,9 @@
       if (isFault) {
         statusBadge.className = "inline-flex items-center gap-1.5 font-semibold text-red-400";
         statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span> DÉFAUT CRITIQUE (VERROUILLÉ)`;
+      } else if (hasFieldFault) {
+        statusBadge.className = "inline-flex items-center gap-1.5 font-semibold text-amber-400";
+        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> DÉFAUT TERRAIN ACTIF`;
       } else {
         statusBadge.className = "inline-flex items-center gap-1.5 font-semibold text-emerald-400";
         statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> EN SERVICE NOMINAL`;
@@ -1463,19 +1567,36 @@
       document.getElementById('headerDeltaT').textContent = `${state.airDeltaT.toFixed(1)} K`;
       document.getElementById('headerCop').textContent = `${state.cop}`;
 
-      // Bandeau d'alerte critique
+      // Bandeaux d'alerte critique et défaut terrain
       const banner = document.getElementById('criticalBanner');
+      const fieldBanner = document.getElementById('fieldFaultBanner');
+      const fieldFaultLabels = {
+        LOW_CHARGE: "Manque de charge R32 simulé : BP basse, surchauffe élevée (>15 K), EEV à 100 % et perte de froid.",
+        EEV_STUCK: "Détendeur EEV grippé/fermé simulé : forte surchauffe, BP basse et chute de débit frigorifique.",
+        V4V_BYPASS: "Vanne 4 voies bloquée / fuite interne HP-BP : pressions rapprochées et ΔT air effondré.",
+        COIL_ICING: "Givrage sévère batterie extérieure simulé : évaporation négative basse et transfert thermique dégradé.",
+        SENSOR_DRIFT: "Dérive sonde de reprise ambiance (+4.0 K) : mesure décalée perturbant la régulation GTB.",
+        FILTER_FOULING: "Encrassement préfiltre / chute débit d'air soufflé : ΔT air modifié et hausse de la condensation."
+      };
+
       if (isFault) {
         banner.classList.remove('hidden');
+        fieldBanner.classList.add('hidden');
         const faultLabels = {
           HP_TRIP: "Déclenchement Pressostat Haute Pression (> 38.0 bar) — Compresseur arrêté par sécurité matérielle.",
           AIRFLOW_LOSS: "Défaut Ventilateur Unité Intérieure DX (Débit d'air nul) — Protection batterie DX activée.",
           ANTIFREEZE: "Alarme Antigel Batterie DX Intérieure (< +2.0 °C) — Arrêt immédiat production froid.",
+          COMP_THERMAL: "Défaut Thermique Compresseur Inverter / Klixon — Arrêt sécurité immédiat.",
           GAS_LEAK: "Détection Fuite Fluide Frigorigène R32 — Mise en sécurité du circuit frigorifique."
         };
         document.getElementById('criticalBannerText').textContent = faultLabels[state.activeFault] || "Arrêt sécurité actif.";
+      } else if (hasFieldFault) {
+        banner.classList.add('hidden');
+        fieldBanner.classList.remove('hidden');
+        document.getElementById('fieldFaultBannerText').textContent = fieldFaultLabels[state.activeFault] || "Défaut terrain actif.";
       } else {
         banner.classList.add('hidden');
+        fieldBanner.classList.add('hidden');
       }
 
       // -----------------------------------------------------------------------
@@ -1801,9 +1922,16 @@
         HP_TRIP: "ALARME CRITIQUE : Déclenchement Pressostat Haute Pression (> 38.0 bar) !",
         AIRFLOW_LOSS: "ALARME CRITIQUE : Défaut ventilateur unité intérieure DX (débit d'air nul) !",
         ANTIFREEZE: "ALARME CRITIQUE : Déclenchement sécurité antigel batterie DX intérieure !",
-        GAS_LEAK: "ALARME CRITIQUE : Détection fuite fluide R32 sur circuit frigorifique !"
+        COMP_THERMAL: "ALARME CRITIQUE : Défaut thermique compresseur Inverter / klixon !",
+        GAS_LEAK: "ALARME CRITIQUE : Détection fuite fluide R32 sur circuit frigorifique !",
+        LOW_CHARGE: "DÉFAUT TERRAIN : Manque de charge R32 simulé (surchauffe élevée, BP basse).",
+        EEV_STUCK: "DÉFAUT TERRAIN : Détendeur EEV bloqué/grippé simulé.",
+        V4V_BYPASS: "DÉFAUT TERRAIN : Vanne 4 voies bloquée / fuite interne HP-BP simulée.",
+        COIL_ICING: "DÉFAUT TERRAIN : Givrage sévère échangeur extérieur simulé.",
+        SENSOR_DRIFT: "DÉFAUT TERRAIN : Dérive sonde de reprise ambiance (+4.0 K) simulée.",
+        FILTER_FOULING: "DÉFAUT TERRAIN : Encrassement filtres / chute débit d'air soufflé simulée."
       };
-      addLog('ALARM', messages[faultCode]);
+      addLog(['HP_TRIP', 'AIRFLOW_LOSS', 'ANTIFREEZE', 'COMP_THERMAL', 'GAS_LEAK'].includes(faultCode) ? 'ALARM' : 'WARN', messages[faultCode]);
       computeSimulationStep(0);
       updateUI();
     }
@@ -1817,13 +1945,14 @@
     }
 
     function acknowledgeAndResetAlarms() {
-      if (state.activeFault) {
-        addLog('WARN', "Réarmement refusé : la cause du défaut matériel est toujours active !");
+      const criticalFaults = ['HP_TRIP', 'AIRFLOW_LOSS', 'ANTIFREEZE', 'COMP_THERMAL', 'GAS_LEAK'];
+      if (criticalFaults.includes(state.activeFault)) {
+        addLog('WARN', "Réarmement refusé : la cause du défaut critique est toujours active (corriger d'abord).");
         return;
       }
       state.activeFault = null;
       state.safetyLatched = false;
-      addLog('OK', "Acquittement opérateur & réarmement chaîne de sécurité effectués. Redémarrage PAC Air-Air.");
+      addLog('OK', "Acquittement opérateur & réarmement complet des défauts/sécurités effectués.");
       computeSimulationStep(0);
       updateUI();
     }
