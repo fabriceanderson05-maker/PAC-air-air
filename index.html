@@ -1,0 +1,2891 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervision GTB Frigorifique Réversible AIR-AIR — Dexforma</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts : Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bms: {
+              bg: '#0b0f17',
+              card: '#111827',
+              panel: '#161f32',
+              border: '#1e293b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar industrielle discrète */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Animations tuyauteries SVG */
+    @keyframes flowForward {
+      from { stroke-dashoffset: 36; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes flowReverse {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 36; }
+    }
+    @keyframes spinRotor {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes pulseAlarm {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+      50% { box-shadow: 0 0 18px 4px rgba(239, 68, 68, 0.35); }
+    }
+
+    .pipe-flow-fwd {
+      stroke-dasharray: 10 8;
+      animation: flowForward var(--flow-speed, 1.2s) linear infinite;
+    }
+    .pipe-flow-rev {
+      stroke-dasharray: 10 8;
+      animation: flowReverse var(--flow-speed, 1.2s) linear infinite;
+    }
+    .pipe-stopped {
+      stroke-dasharray: 4 6;
+      animation: none;
+      opacity: 0.45;
+    }
+
+    .rotor-spin {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: spinRotor var(--rotor-speed, 1.5s) linear infinite;
+    }
+    .pump-spin {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: spinRotor var(--pump-speed, 1.2s) linear infinite;
+    }
+    .rotor-stop {
+      animation: none;
+    }
+
+    .alarm-glow {
+      animation: pulseAlarm 1.5s infinite;
+    }
+
+    .svg-organ {
+      cursor: pointer;
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+    .svg-organ:hover {
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.55));
+    }
+    .svg-organ.selected-organ {
+      filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.85));
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #06b6d4;
+      cursor: pointer;
+      border: 2px solid #0b0f17;
+    }
+
+    /* Styles d'impression PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printReportArea {
+        display: block !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        padding: 0 !important;
+      }
+      #appMainContainer {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- CONTENEUR PRINCIPAL APPLICATION -->
+  <div id="appMainContainer" class="flex-1 flex flex-col">
+
+    <!-- BANDEAU D'ALERTE CRITIQUE (Si défaut actif) -->
+    <div id="criticalBanner" class="hidden bg-red-950/90 border-b border-red-500/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 alarm-glow">
+      <div class="flex items-center gap-3">
+        <span class="flex h-3 w-3 relative">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+        </span>
+        <span class="font-mono text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">ARRÊT SÉCURITÉ GROUPE</span>
+        <p id="criticalBannerText" class="text-sm font-medium text-red-100">Défaut critique détecté sur l'installation frigorifique.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="resetFaultCondition()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+          1. Corriger cause physique
+        </button>
+        <button onclick="acknowledgeAndResetAlarms()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-500 text-white shadow transition">
+          2. Acquitter & Réarmer GTB
+        </button>
+      </div>
+    </div>
+
+    <!-- HEADER INDUSTRIEL GTB -->
+    <header class="bg-[#111827] border-b border-slate-800 sticky top-0 z-30 shadow-lg shadow-black/40">
+      <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        
+        <!-- Identité & Statut Global -->
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-black border border-cyan-500/40 flex items-center justify-center shrink-0 overflow-hidden shadow-inner shadow-cyan-500/10" title="Dexforma">
+              <svg class="w-full h-full" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Dexforma">
+                <rect width="120" height="120" fill="#000000"/>
+                <!-- Ruban d'ondes cyan en arrière-plan -->
+                <g fill="none" stroke="#00b4d8" stroke-width="0.65" opacity="0.55">
+                  <path d="M -8 58 C 14 44, 34 74, 58 76 C 82 78, 98 54, 128 48"/>
+                  <path d="M -8 61 C 15 47, 35 77, 59 79 C 83 81, 99 57, 128 51"/>
+                  <path d="M -8 64 C 16 50, 36 80, 60 82 C 84 84, 100 60, 128 54"/>
+                  <path d="M -8 67 C 17 53, 37 83, 61 85 C 85 87, 101 63, 128 57"/>
+                  <path d="M -8 70 C 18 56, 38 86, 62 88 C 86 90, 102 66, 128 60"/>
+                  <path d="M -8 73 C 19 59, 39 89, 63 91 C 87 93, 103 69, 128 63"/>
+                  <path d="M -8 76 C 20 62, 40 92, 64 94 C 88 96, 104 72, 128 66"/>
+                  <path d="M -8 79 C 21 65, 41 95, 65 97 C 89 99, 105 75, 128 69"/>
+                </g>
+                <!-- Monogramme géométrique DEX cyan vif -->
+                <g fill="#06b6d4">
+                  <path d="M 14 42 H 26 C 37 42, 43 49, 43 60 C 43 71, 37 78, 26 78 H 14 V 62.5 H 21 V 70.5 H 25.5 C 31.5 70.5, 35 66.5, 35 60 C 35 53.5, 31.5 49.5, 25.5 49.5 H 21 V 58.5 H 14 Z"/>
+                  <path d="M 48 42 H 71 V 49.5 H 55.5 V 56.2 H 67.5 V 63.5 H 55.5 V 70.5 H 71 V 78 H 48 Z"/>
+                  <polygon points="75,42 84.5,42 91.5,53.5 99.5,40.5 109,40.5 96.5,59.5 108.5,78 99,78 91.5,65.5 83.5,78 74,78 86.5,59.5"/>
+                </g>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Supervision GTB Frigorifique Réversible AIR-AIR — <span class="text-cyan-400">Dexforma</span></h1>
+                <span class="hidden md:inline-block font-mono text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">PAC AIR-AIR DX R32 • INVERTER</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+                <span id="liveClock" class="font-mono text-slate-300">--:--:--</span>
+                <span>•</span>
+                <span id="globalStatusBadge" class="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  EN SERVICE NOMINAL
+                </span>
+                <span class="hidden sm:inline">•</span>
+                <span id="activeRegimeLabel" class="hidden sm:inline font-mono text-cyan-400">CYCLE FROID DX (EER)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contrôles Globaux : Température Extérieure, Régime, Mode Exploitation, Actions -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          
+          <!-- Curseur Température Extérieure -->
+          <div class="bg-[#0b0f17] border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+            <div class="flex flex-col">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">T° Extérieure</span>
+              <span id="extTempDisplay" class="font-mono text-sm font-bold text-cyan-400">+28.0 °C</span>
+            </div>
+            <input id="extTempSlider" type="range" min="-10" max="40" step="0.5" value="28" class="w-24 sm:w-28" title="Simuler la température extérieure" />
+          </div>
+
+          <!-- Sélecteur de Régime Thermique (Inversion de Cycle) -->
+          <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-1 flex items-center gap-1">
+            <button id="btnModeCool" onclick="setThermalMode('COOL')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+              <span>❄</span> Froid
+            </button>
+            <button id="btnModeHeat" onclick="setThermalMode('HEAT')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200">
+              <span>🔥</span> Chaud
+            </button>
+            <button id="btnModeAuto" onclick="setThermalMode('AUTO')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200">
+              <span>⇄</span> Auto
+            </button>
+          </div>
+
+          <!-- Sélecteur Mode d'Exploitation Bâtiment -->
+          <div class="bg-[#0b0f17] border border-slate-800 rounded-xl px-2.5 py-1 flex flex-col">
+            <label for="buildingModeSelect" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Exploitation Bâtiment</label>
+            <select id="buildingModeSelect" onchange="setBuildingMode(this.value)" class="bg-transparent text-xs font-semibold text-slate-200 focus:outline-none cursor-pointer">
+              <option value="CONFORT" class="bg-slate-900">Confort (Nominal 100%)</option>
+              <option value="NUIT" class="bg-slate-900">Nuit / Inoccupé (Éco)</option>
+              <option value="WEEKEND" class="bg-slate-900">Week-end / Jours fériés</option>
+              <option value="DEROGATION" class="bg-slate-900">Dérogation / Pic de charge</option>
+            </select>
+          </div>
+
+          <!-- Bouton Paramètres -->
+          <button onclick="toggleSettingsModal(true)" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition" title="Paramètres & Consignes GTB">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="hidden sm:inline">Consignes</span>
+          </button>
+
+          <!-- Bouton Export Rapport PDF -->
+          <button onclick="exportInterventionPDF()" class="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-xs font-semibold text-blue-300 flex items-center gap-1.5 transition" title="Générer un rapport d'intervention PDF">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>Rapport PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION PAR ONGLETS -->
+      <div class="max-w-[1600px] mx-auto px-4 border-t border-slate-800/80 flex items-center justify-between overflow-x-auto">
+        <nav class="flex items-center gap-1 py-1.5">
+          <button id="tabBtnSupervision" onclick="switchTab('supervision')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-cyan-400 border border-slate-700/80 flex items-center gap-2 whitespace-nowrap transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+            1. Synoptique DX & Sécurité Air-Air
+          </button>
+          <button id="tabBtnEnergy" onclick="switchTab('energy')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+            2. Courbes & Bilan Aéraulique
+          </button>
+          <button id="tabBtnTraining" onclick="switchTab('training')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            3. Cas Pratiques Air-Air / GTB (10)
+            <span id="trainingScorePill" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">0/10</span>
+          </button>
+        </nav>
+
+        <!-- Résumé rapide des consignes actives -->
+        <div class="hidden lg:flex items-center gap-4 text-xs font-mono text-slate-400 py-1.5">
+          <span>Consigne Ambiance : <strong id="headerAirSetpoint" class="text-cyan-400">24.0 °C</strong></span>
+          <span>Soufflage / Reprise : <strong id="headerAirTemps" class="text-slate-200">14.0 / 24.5 °C</strong></span>
+          <span>ΔT Air : <strong id="headerDeltaT" class="text-emerald-400">10.5 K</strong></span>
+          <span>COP/EER : <strong id="headerCop" class="text-amber-400">3.92</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 space-y-4">
+
+      <!-- ===================================================================== -->
+      <!-- ONGLET 1 : SUPERVISION, SYNOPTIQUE ANIMÉ & SÉCURITÉ FRIGORIFIQUE      -->
+      <!-- ===================================================================== -->
+      <section id="viewSupervision" class="space-y-4">
+        
+        <!-- Grille Supérieure : Synoptique SVG (8 cols) + Panneau Inspection Organe (4 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          
+          <!-- CARTE SYNOPTIQUE INTERACTIF -->
+          <div class="xl:col-span-8 bg-[#111827] border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+              <div>
+                <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                  Synoptique Circuit Frigorifique Réversible DX (PAC Air-Air)
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">Cliquez sur un des 5 organes (Échangeur Ext., Compresseur, Vanne 4 voies, Détendeur EEV, Unité Intérieure DX) pour inspecter ses paramètres.</p>
+              </div>
+              
+              <!-- Légende des états fluide -->
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono bg-[#0b0f17] px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-red-500"></span>Gaz Chaud HP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-amber-400"></span>Liquide HP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-cyan-400"></span>Diphasique BP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-blue-500"></span>Vapeur BP</span>
+              </div>
+            </div>
+
+            <!-- ZONE SVG RESPONSIVE RECENTRÉE SUR LE CIRCUIT FRIGORIFIQUE DX -->
+            <div class="relative w-full overflow-x-auto my-2 bg-[#0b0f17] rounded-xl border border-slate-800/90 p-2">
+              <svg id="bmsSynopticSvg" viewBox="0 0 920 500" class="w-full h-auto min-w-[720px] select-none">
+                <defs>
+                  <!-- Dégradés échangeurs -->
+                  <linearGradient id="airCoilGradCool" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ef4444" stop-opacity="0.26"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.26"/>
+                  </linearGradient>
+                  <linearGradient id="airCoilGradHeat" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.26"/>
+                    <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.26"/>
+                  </linearGradient>
+                  <linearGradient id="dxCoilGradCool" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.32"/>
+                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.32"/>
+                  </linearGradient>
+                  <linearGradient id="dxCoilGradHeat" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#ef4444" stop-opacity="0.32"/>
+                    <stop offset="100%" stop-color="#f97316" stop-opacity="0.32"/>
+                  </linearGradient>
+                </defs>
+
+                <!-- QUADRILLAGE FOND INDUSTRIEL -->
+                <g stroke="#1e293b" stroke-width="0.6" opacity="0.45">
+                  <line x1="0" y1="100" x2="920" y2="100"/>
+                  <line x1="0" y1="200" x2="920" y2="200"/>
+                  <line x1="0" y1="300" x2="920" y2="300"/>
+                  <line x1="0" y1="400" x2="920" y2="400"/>
+                  <line x1="200" y1="0" x2="200" y2="500"/>
+                  <line x1="400" y1="0" x2="400" y2="500"/>
+                  <line x1="600" y1="0" x2="600" y2="500"/>
+                  <line x1="800" y1="0" x2="800" y2="500"/>
+                </g>
+
+                <!-- ENCADREMENT UNIQUE : CIRCUIT FRIGORIFIQUE RÉVERSIBLE DX (PAC AIR-AIR) -->
+                <rect x="18" y="16" width="884" height="468" rx="16" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="6 4"/>
+                <text x="34" y="38" fill="#64748b" font-size="11.5" font-family="JetBrains Mono" font-weight="700">CIRCUIT FRIGORIFIQUE RÉVERSIBLE DX — PAC AIR-AIR (R32)</text>
+
+                <!-- Séparateur visuel discret Extérieur / Intérieur -->
+                <line x1="646" y1="54" x2="646" y2="472" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 4"/>
+                <text x="634" y="68" text-anchor="end" fill="#475569" font-size="10" font-family="JetBrains Mono" font-weight="700">GROUPE EXTÉRIEUR</text>
+                <text x="658" y="68" text-anchor="start" fill="#06b6d4" font-size="10" font-family="JetBrains Mono" font-weight="700">UNITÉ INTÉRIEURE DX</text>
+
+                <!-- ========================================================= -->
+                <!-- TUYAUTERIES FRIGORIFIQUES (Fonds statiques + flux animés) -->
+                <!-- ========================================================= -->
+
+                <!-- 1. Refoulement Compresseur (sommet x=355, y=167) -> Vanne 4 Voies (orifice haut x=495, y=82) -->
+                <path d="M 355 167 L 355 66 L 495 66 L 495 82" fill="none" stroke="#3f161b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeDischarge" d="M 355 167 L 355 66 L 495 66 L 495 82" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 2. Vanne 4 Voies (voie gauche x=465, y=142) <-> Échangeur Extérieur (sommet x=170, y=165) -->
+                <path d="M 465 142 L 465 162 L 285 162 L 285 140 L 170 140 L 170 165" fill="none" stroke="#281d18" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipe4WayToAir" d="M 465 142 L 465 162 L 285 162 L 285 140 L 170 140 L 170 165" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 3. Échangeur Extérieur (bas x=170, y=325) <-> Détendeur EEV (gauche x=435, y=415) -->
+                <path d="M 170 325 L 170 415 L 435 415" fill="none" stroke="#2d2410" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeAirToEev" d="M 170 325 L 170 415 L 435 415" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 4. Détendeur EEV (droite x=505, y=415) <-> Unité Intérieure DX (bas x=710, y=325) -->
+                <path d="M 505 415 L 710 415 L 710 325" fill="none" stroke="#0c2d36" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeEevToDx" d="M 505 415 L 710 415 L 710 325" fill="none" stroke="#06b6d4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 5. Unité Intérieure DX (sommet x=710, y=165) <-> Vanne 4 Voies (voie droite x=525, y=142) -->
+                <path d="M 710 165 L 710 152 L 525 152 L 525 142" fill="none" stroke="#132644" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeDxTo4Way" d="M 710 165 L 710 152 L 525 152 L 525 142" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 6. Aspiration Directe : Vanne 4 Voies (voie centrale x=495, y=142) -> Compresseur (flanc droit x=381, y=232) -->
+                <path d="M 495 142 L 495 232 L 381 232" fill="none" stroke="#132644" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipe4WayToSuction" d="M 495 142 L 495 232 L 381 232" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 1 : ÉCHANGEUR EXTÉRIEUR (BATTERIE AILETTES + VENT.)-->
+                <!-- ========================================================= -->
+                <g id="organ_air_coil" class="svg-organ" onclick="selectOrgan('air_coil')">
+                  <rect id="airCoilRect" x="126" y="165" width="88" height="160" rx="10" fill="url(#airCoilGradCool)" stroke="#475569" stroke-width="2"/>
+                  <!-- Ailettes verticales -->
+                  <g stroke="#64748b" stroke-width="1.2" opacity="0.65">
+                    <line x1="140" y1="175" x2="140" y2="315"/>
+                    <line x1="155" y1="175" x2="155" y2="315"/>
+                    <line x1="170" y1="175" x2="170" y2="315"/>
+                    <line x1="185" y1="175" x2="185" y2="315"/>
+                    <line x1="200" y1="175" x2="200" y2="315"/>
+                  </g>
+                  <!-- Ventilateur supérieur -->
+                  <circle cx="86" cy="210" r="19" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                  <g id="fan1Blades" class="rotor-spin">
+                    <path d="M 86 194 L 89 210 L 86 226 L 83 210 Z" fill="#38bdf8"/>
+                    <path d="M 70 210 L 86 207 L 102 210 L 86 213 Z" fill="#38bdf8"/>
+                  </g>
+                  <!-- Ventilateur inférieur -->
+                  <circle cx="86" cy="280" r="19" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                  <g id="fan2Blades" class="rotor-spin">
+                    <path d="M 86 264 L 89 280 L 86 296 L 83 280 Z" fill="#38bdf8"/>
+                    <path d="M 70 280 L 86 277 L 102 280 L 86 283 Z" fill="#38bdf8"/>
+                  </g>
+
+                  <!-- Échange thermique air extérieur -->
+                  <text id="airHeatLabel" x="42" y="150" fill="#f97316" font-size="10.5" font-family="JetBrains Mono" font-weight="700">REJET CHALEUR ↑</text>
+
+                  <text x="170" y="346" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">Échangeur Extérieur</text>
+                  <text id="svgAirCoilRole" x="170" y="361" text-anchor="middle" fill="#f97316" font-size="10" font-family="JetBrains Mono" font-weight="700">CONDENSEUR AIR</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 2 : COMPRESSEUR À PISTON HERMÉTIQUE VERTICAL       -->
+                <!-- ========================================================= -->
+                <g id="organ_compressor" class="svg-organ" onclick="selectOrgan('compressor')">
+                  <!-- Piquage Refoulement HP au sommet (x=355) -->
+                  <rect x="349" y="167" width="12" height="8" rx="2" fill="#475569"/>
+                  <!-- Piquage Aspiration BP sur flanc droit bas (x=373..381) -->
+                  <rect x="373" y="226" width="8" height="12" rx="2" fill="#475569"/>
+
+                  <!-- Carcasse verticale cylindrique hermétique avec dôme bombé -->
+                  <path d="M 334 191 C 334 173, 376 173, 376 191 L 376 244 C 376 248, 334 248, 334 244 Z" fill="#161f32" stroke="#38bdf8" stroke-width="2.2"/>
+                  <line x1="335" y1="191" x2="375" y2="191" stroke="#334155" stroke-width="1.2"/>
+                  <line x1="335" y1="238" x2="375" y2="238" stroke="#334155" stroke-width="1.2"/>
+
+                  <!-- Boîtier électrique latéral gauche & voyant d'état -->
+                  <rect x="325" y="198" width="9" height="22" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1.3"/>
+                  <circle id="compStatusLed" cx="329.5" cy="204" r="2.2" fill="#10b981"/>
+
+                  <!-- Mécanisme interne : Cylindre, Clapets BP/HP, Piston, Bielle & Vilebrequin -->
+                  <g id="compPistonMechanism">
+                    <rect x="345" y="184" width="20" height="26" rx="1.5" fill="#0b0f17" stroke="#64748b" stroke-width="1.3"/>
+                    <line x1="345" y1="188" x2="365" y2="188" stroke="#94a3b8" stroke-width="1.2"/>
+                    <line id="compValveSuc" x1="347" y1="188" x2="353" y2="188" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+                    <line id="compValveDis" x1="357" y1="188" x2="363" y2="188" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+                    <rect id="compChamberGas" x="346.2" y="189" width="17.6" height="9" fill="#38bdf8" opacity="0.35"/>
+
+                    <circle cx="355" cy="226" r="12.5" fill="#0b0f17" stroke="#334155" stroke-width="1.3"/>
+                    <circle cx="355" cy="226" r="8.5" fill="#1e293b" stroke="#475569" stroke-width="1.3"/>
+                    <line id="compCrankArm" x1="355" y1="226" x2="355" y2="220.5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+                    <line id="compConRod" x1="355" y1="220.5" x2="355" y2="202.5" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle id="compCrankPin" cx="355" cy="220.5" r="2.1" fill="#38bdf8" stroke="#0f172a" stroke-width="0.8"/>
+
+                    <g id="compPistonHead" transform="translate(0, 0)">
+                      <rect x="346.2" y="198" width="17.6" height="9" rx="1" fill="#94a3b8" stroke="#e2e8f0" stroke-width="0.9"/>
+                      <line x1="346.5" y1="200" x2="363.5" y2="200" stroke="#0f172a" stroke-width="1"/>
+                      <line x1="346.5" y1="202.2" x2="363.5" y2="202.2" stroke="#0f172a" stroke-width="1"/>
+                      <circle cx="355" cy="204.5" r="1.9" fill="#0ea5e9" stroke="#0f172a" stroke-width="0.7"/>
+                    </g>
+                  </g>
+
+                  <!-- Socle d'assise & plots anti-vibratiles au sol -->
+                  <rect x="328" y="246" width="54" height="4" rx="1.5" fill="#475569"/>
+                  <rect x="332" y="250" width="9" height="4" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+                  <rect x="369" y="250" width="9" height="4" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+
+                  <text x="318" y="205" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="700">Compresseur</text>
+                  <text id="svgCompSpeed" x="318" y="220" text-anchor="end" fill="#38bdf8" font-size="10.5" font-family="JetBrains Mono" font-weight="700">78 % (62 Hz)</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 3 : VANNE D'INVERSION 4 VOIES MÉCANIQUE DÉTAILLÉE  -->
+                <!-- ========================================================= -->
+                <g id="organ_four_way" class="svg-organ" onclick="selectOrgan('four_way')">
+                  <path d="M 436 112 L 422 112 L 422 76 L 548 76" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2 1"/>
+                  <path d="M 554 112 L 564 112 L 564 84" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2 1"/>
+                  <path d="M 495 180 L 554 180 L 554 96" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.75"/>
+
+                  <rect x="436" y="88" width="118" height="48" rx="22" fill="#2a1215" stroke="#ef4444" stroke-width="2"/>
+                  <rect x="488" y="82" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="458" y="135" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="488" y="135" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="518" y="135" width="14" height="7" rx="2" fill="#475569"/>
+
+                  <text x="495" y="100" text-anchor="middle" fill="#fca5a5" font-size="8" font-family="JetBrains Mono" font-weight="700">HP REF</text>
+
+                  <g id="valve4WaySlider" style="transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); transform: translateX(0px);">
+                    <rect x="452" y="94" width="7" height="36" rx="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="1"/>
+                    <rect x="536" y="94" width="7" height="36" rx="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="1"/>
+                    <line x1="459" y1="112" x2="536" y2="112" stroke="#94a3b8" stroke-width="2"/>
+                    <path d="M 486 135 L 486 113 Q 486 104 496 104 L 524 104 Q 534 104 534 113 L 534 135 Z" fill="#172554" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="510" y="123" text-anchor="middle" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono" font-weight="700">CAVITÉ BP</text>
+                  </g>
+
+                  <rect x="546" y="72" width="24" height="24" rx="4" fill="#1e293b" stroke="#a855f7" stroke-width="1.8"/>
+                  <circle id="valve4WayCoilLed" cx="558" cy="84" r="4.5" fill="#475569"/>
+                  <text x="575" y="82" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono" font-weight="700">Bobine V4V</text>
+                  <text id="valve4WayCoilText" x="575" y="93" fill="#94a3b8" font-size="8.5" font-family="JetBrains Mono">0V (Repos)</text>
+
+                  <text x="495" y="45" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">Vanne 4 Voies (V4V)</text>
+                  <text id="svg4WayState" x="495" y="57" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">TIROIR: FROID</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 4 : DÉTENDEUR ÉLECTRONIQUE BI-FLUX (EEV)           -->
+                <!-- ========================================================= -->
+                <g id="organ_eev" class="svg-organ" onclick="selectOrgan('eev')">
+                  <polygon points="435,400 470,415 435,430" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+                  <polygon points="505,400 470,415 505,430" fill="#1e293b" stroke="#06b6d4" stroke-width="2"/>
+                  <rect x="462" y="382" width="16" height="18" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+                  <line x1="470" y1="400" x2="470" y2="415" stroke="#f8fafc" stroke-width="2"/>
+                  <text x="470" y="446" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">Détendeur EEV</text>
+                  <text id="svgEevOpen" x="470" y="461" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="JetBrains Mono" font-weight="700">OUV: 64 %</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 5 : UNITÉ INTÉRIEURE DX (BATTERIE AILETTES + VENT.)-->
+                <!-- ========================================================= -->
+                <g id="organ_dx_coil" class="svg-organ" onclick="selectOrgan('dx_coil')">
+                  <!-- Batterie DX Intérieure à ailettes (x=668..752, y=165..325) -->
+                  <rect id="dxCoilRect" x="668" y="165" width="84" height="160" rx="10" fill="url(#dxCoilGradCool)" stroke="#38bdf8" stroke-width="2"/>
+                  <!-- Ailettes verticales -->
+                  <g stroke="#94a3b8" stroke-width="1.3" opacity="0.72">
+                    <line x1="682" y1="175" x2="682" y2="315"/>
+                    <line x1="696" y1="175" x2="696" y2="315"/>
+                    <line x1="710" y1="175" x2="710" y2="315"/>
+                    <line x1="724" y1="175" x2="724" y2="315"/>
+                    <line x1="738" y1="175" x2="738" y2="315"/>
+                  </g>
+
+                  <!-- Bac à condensats sous l'unité intérieure DX (actif en mode Froid) -->
+                  <path id="condensatePan" d="M 666 326 L 673 334 L 747 334 L 754 326" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round"/>
+
+                  <!-- Ventilateur de soufflage intérieur animé à droite de la batterie DX -->
+                  <circle id="indoorFanHalo" cx="815" cy="245" r="28" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+                  <circle id="indoorFanCircle" cx="815" cy="245" r="23" fill="#0f172a" stroke="#06b6d4" stroke-width="2.4"/>
+                  <g id="indoorFanImpeller" class="pump-spin">
+                    <line x1="815" y1="227" x2="815" y2="263" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="799.4" y1="236" x2="830.6" y2="254" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="799.4" y1="254" x2="830.6" y2="236" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle cx="815" cy="245" r="5.5" fill="#0b0f17" stroke="#06b6d4" stroke-width="1.8"/>
+                  </g>
+
+                  <!-- Flèches de soufflage air intérieur vers la droite -->
+                  <g id="indoorAirArrows" stroke="#06b6d4" stroke-width="2" stroke-linecap="round">
+                    <line x1="850" y1="227" x2="876" y2="227"/>
+                    <polyline points="870,223 876,227 870,231" fill="none"/>
+                    <line x1="850" y1="245" x2="882" y2="245"/>
+                    <polyline points="876,241 882,245 876,249" fill="none"/>
+                    <line x1="850" y1="263" x2="876" y2="263"/>
+                    <polyline points="870,259 876,263 870,267" fill="none"/>
+                  </g>
+
+                  <text x="815" y="205" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">Ventil. Intérieur</text>
+                  <text id="svgIndoorAirFlow" x="815" y="287" text-anchor="middle" fill="#10b981" font-size="10.5" font-family="JetBrains Mono" font-weight="700">4 800 m³/h</text>
+
+                  <text x="710" y="352" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">Unité Intérieure DX</text>
+                  <text id="svgDxCoilRole" x="710" y="367" text-anchor="middle" fill="#06b6d4" font-size="10" font-family="JetBrains Mono" font-weight="700">ÉVAPORATEUR DX</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ÉTIQUETTES TÉLÉMESURES EN DIRECT SUR LE SYNOPTIQUE        -->
+                <!-- ========================================================= -->
+
+                <!-- Télémesure HP (Haute Pression) : 136 x 46 px -->
+                <g transform="translate(202, 52)">
+                  <rect x="0" y="0" width="136" height="46" rx="6" fill="#0f172a" stroke="#ef4444" stroke-width="1.2"/>
+                  <text x="10" y="17" fill="#fca5a5" font-size="9.5" font-family="JetBrains Mono" font-weight="700">HP (REFOUL.)</text>
+                  <text id="svgHpVal" x="10" y="35" fill="#ef4444" font-size="11" font-family="JetBrains Mono" font-weight="700">25.4 bar / 42°C</text>
+                </g>
+
+                <!-- Télémesure BP (Aspiration directe Compresseur) : 158 x 48 px -->
+                <g transform="translate(278, 266)">
+                  <rect x="0" y="0" width="158" height="48" rx="6" fill="#0f172a" stroke="#3b82f6" stroke-width="1.2"/>
+                  <text x="10" y="15" fill="#93c5fd" font-size="9" font-family="JetBrains Mono" font-weight="700">BP ASPIRATION (VAP.)</text>
+                  <text id="svgBpVal" x="10" y="30" fill="#38bdf8" font-size="11" font-family="JetBrains Mono" font-weight="700">8.6 bar / +4.2°C</text>
+                  <text id="svgSuctionTemp" x="10" y="42" fill="#7dd3fc" font-size="9" font-family="JetBrains Mono">T° Asp: +10.4°C</text>
+                </g>
+
+                <!-- Surchauffe & Sous-refroidissement : 146 x 44 px -->
+                <g transform="translate(262, 355)">
+                  <rect x="0" y="0" width="146" height="44" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+                  <text id="svgSuperheat" x="10" y="17" fill="#38bdf8" font-size="10" font-family="JetBrains Mono">Surchauffe: 6.2 K</text>
+                  <text id="svgSubcool" x="10" y="34" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">Sous-refr.: 4.8 K</text>
+                </g>
+
+                <!-- Télémesure Air Soufflé (Unité Intérieure) : 196 x 48 px -->
+                <g transform="translate(684, 86)">
+                  <rect x="0" y="0" width="196" height="48" rx="6" fill="#0f172a" stroke="#06b6d4" stroke-width="1.3"/>
+                  <text x="10" y="16" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">T° AIR SOUFFLÉ DX</text>
+                  <text id="svgAirSupplyTemp" x="10" y="36" fill="#06b6d4" font-size="12" font-family="JetBrains Mono" font-weight="700">14.0 °C (ΔT 10.5K)</text>
+                </g>
+
+                <!-- Télémesure Air Reprise Ambiance (Unité Intérieure) : 196 x 48 px -->
+                <g transform="translate(684, 384)">
+                  <rect x="0" y="0" width="196" height="48" rx="6" fill="#0f172a" stroke="#3b82f6" stroke-width="1.3"/>
+                  <text x="10" y="16" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">T° REPRISE AMBIANCE</text>
+                  <text id="svgAirReturnTemp" x="10" y="36" fill="#60a5fa" font-size="12" font-family="JetBrains Mono" font-weight="700">24.5 °C (Cons: 24.0)</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- BARRE DE TELEMESURES RAPIDES SOUS LE SYNOPTIQUE -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Pression HP / T° Cond.</span>
+                <span id="kpiHp" class="font-mono text-sm font-bold text-red-400">25.4 bar / 42.1 °C</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Pression BP / T° Évap.</span>
+                <span id="kpiBp" class="font-mono text-sm font-bold text-cyan-400">8.6 bar / +4.2 °C</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Surchauffe / Sous-refr.</span>
+                <span id="kpiShSc" class="font-mono text-sm font-bold text-amber-300">6.2 K / 4.8 K</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Régime Compresseur</span>
+                <span id="kpiComp" class="font-mono text-sm font-bold text-blue-400">78 % • 62 Hz</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Débit Air & ΔT Intérieur</span>
+                <span id="kpiAirFlow" class="font-mono text-sm font-bold text-emerald-400">4 800 m³/h • 10.5 K</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Performance (EER/COP)</span>
+                <span id="kpiCopCard" class="font-mono text-sm font-bold text-emerald-300">3.92 (22.4 kW)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANNEAU LATÉRAL : FICHE DÉTAILLÉE DE L'ORGANE SÉLECTIONNÉ -->
+          <div class="xl:col-span-4 bg-[#111827] border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-bold">Inspection Organe GTB</span>
+                  <h3 id="organPanelTitle" class="text-base font-bold text-white mt-0.5">Compresseur Hermétique Inverter</h3>
+                </div>
+                <span id="organPanelBadge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">NOMINAL</span>
+              </div>
+
+              <!-- Sélecteur rapide des 5 organes -->
+              <div class="flex flex-wrap gap-1.5 my-3">
+                <button onclick="selectOrgan('compressor')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-cyan-300 border border-cyan-500/40" data-organ="compressor">Compresseur</button>
+                <button onclick="selectOrgan('four_way')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="four_way">Vanne 4 Voies</button>
+                <button onclick="selectOrgan('air_coil')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="air_coil">Échangeur Ext.</button>
+                <button onclick="selectOrgan('eev')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="eev">Détendeur EEV</button>
+                <button onclick="selectOrgan('dx_coil')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="dx_coil">Unité Int. DX</button>
+              </div>
+              
+              <!-- Légende des états fluide & air -->
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono bg-[#0b0f17] px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-red-500"></span>Gaz Chaud HP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-amber-400"></span>Liquide HP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-cyan-400"></span>Diphasique BP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-blue-500"></span>Vapeur BP</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-emerald-400"></span>Flux Air CTA</span>
+              </div>
+            </div>
+
+            <!-- ZONE SVG RESPONSIVE -->
+            <div class="relative w-full overflow-x-auto my-2 bg-[#0b0f17] rounded-xl border border-slate-800/90 p-2">
+              <svg id="bmsSynopticSvg" viewBox="0 0 980 500" class="w-full h-auto min-w-[760px] select-none">
+                <defs>
+                  <!-- Dégradés échangeurs -->
+                  <linearGradient id="airCoilGradCool" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ef4444" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.25"/>
+                  </linearGradient>
+                  <linearGradient id="airCoilGradHeat" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.25"/>
+                  </linearGradient>
+                  <linearGradient id="dxCoilGradCool" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.32"/>
+                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.32"/>
+                  </linearGradient>
+                  <linearGradient id="dxCoilGradHeat" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#ef4444" stop-opacity="0.32"/>
+                    <stop offset="100%" stop-color="#f97316" stop-opacity="0.32"/>
+                  </linearGradient>
+                </defs>
+
+                <!-- QUADRILLAGE FOND INDUSTRIEL -->
+                <g stroke="#1e293b" stroke-width="0.6" opacity="0.45">
+                  <line x1="0" y1="100" x2="980" y2="100"/>
+                  <line x1="0" y1="200" x2="980" y2="200"/>
+                  <line x1="0" y1="300" x2="980" y2="300"/>
+                  <line x1="0" y1="400" x2="980" y2="400"/>
+                  <line x1="200" y1="0" x2="200" y2="500"/>
+                  <line x1="400" y1="0" x2="400" y2="500"/>
+                  <line x1="600" y1="0" x2="600" y2="500"/>
+                  <line x1="800" y1="0" x2="800" y2="500"/>
+                </g>
+
+                <!-- ENCADREMENTS ZONES FONCTIONNELLES -->
+                <rect x="16" y="16" width="600" height="468" rx="14" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="6 4"/>
+                <text x="30" y="38" fill="#64748b" font-size="11" font-family="JetBrains Mono" font-weight="700">CIRCUIT FRIGORIFIQUE RÉVERSIBLE DX (R32)</text>
+
+                <rect x="632" y="16" width="332" height="468" rx="14" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="6 4"/>
+                <text x="646" y="38" fill="#64748b" font-size="11" font-family="JetBrains Mono" font-weight="700">CAISSON CTA / RÉSEAU AÉRAULIQUE</text>
+
+                <!-- ========================================================= -->
+                <!-- TUYAUTERIES FRIGORIFIQUES (Fonds statiques + flux animés) -->
+                <!-- ========================================================= -->
+
+                <!-- 1. Refoulement Compresseur (sommet x=305, y=167) -> Vanne 4 Voies (orifice haut x=425, y=82) -->
+                <path d="M 305 167 L 305 66 L 425 66 L 425 82" fill="none" stroke="#3f161b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeDischarge" d="M 305 167 L 305 66 L 425 66 L 425 82" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 2. Vanne 4 Voies (voie gauche x=395, y=142) <-> Échangeur Air Extérieur (sommet x=150, y=165) -->
+                <path d="M 395 142 L 395 162 L 245 162 L 245 140 L 150 140 L 150 165" fill="none" stroke="#281d18" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipe4WayToAir" d="M 395 142 L 395 162 L 245 162 L 245 140 L 150 140 L 150 165" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 3. Échangeur Air Extérieur (bas x=150, y=325) <-> Détendeur EEV (gauche x=365, y=415) -->
+                <path d="M 150 325 L 150 415 L 365 415" fill="none" stroke="#2d2410" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeAirToEev" d="M 150 325 L 150 415 L 365 415" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 4. Détendeur EEV (droite x=435, y=415) <-> Batterie DX Intérieure (bas x=555, y=325) -->
+                <path d="M 435 415 L 555 415 L 555 325" fill="none" stroke="#0c2d36" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeEevToDx" d="M 435 415 L 555 415 L 555 325" fill="none" stroke="#06b6d4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 5. Batterie DX Intérieure (sommet x=555, y=165) <-> Vanne 4 Voies (voie droite x=455, y=142) -->
+                <path d="M 555 165 L 555 152 L 455 152 L 455 142" fill="none" stroke="#132644" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipeDxTo4Way" d="M 555 165 L 555 152 L 455 152 L 455 142" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- 6. Aspiration Directe : Vanne 4 Voies (voie centrale x=425, y=142) -> Compresseur (flanc droit x=331, y=232) -->
+                <path d="M 425 142 L 425 232 L 331 232" fill="none" stroke="#132644" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="pipe4WayToSuction" d="M 425 142 L 425 232 L 331 232" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="pipe-flow-fwd"/>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 1 : ÉCHANGEUR AIR EXTÉRIEUR (BATTERIE AILETTES)    -->
+                <!-- ========================================================= -->
+                <g id="organ_air_coil" class="svg-organ" onclick="selectOrgan('air_coil')">
+                  <rect id="airCoilRect" x="108" y="165" width="84" height="160" rx="10" fill="url(#airCoilGradCool)" stroke="#475569" stroke-width="2"/>
+                  <!-- Ailettes verticales -->
+                  <g stroke="#64748b" stroke-width="1.2" opacity="0.65">
+                    <line x1="122" y1="175" x2="122" y2="315"/>
+                    <line x1="136" y1="175" x2="136" y2="315"/>
+                    <line x1="150" y1="175" x2="150" y2="315"/>
+                    <line x1="164" y1="175" x2="164" y2="315"/>
+                    <line x1="178" y1="175" x2="178" y2="315"/>
+                  </g>
+                  <!-- Ventilateur supérieur -->
+                  <circle cx="72" cy="210" r="18" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                  <g id="fan1Blades" class="rotor-spin">
+                    <path d="M 72 195 L 75 210 L 72 225 L 69 210 Z" fill="#38bdf8"/>
+                    <path d="M 57 210 L 72 207 L 87 210 L 72 213 Z" fill="#38bdf8"/>
+                  </g>
+                  <!-- Ventilateur inférieur -->
+                  <circle cx="72" cy="280" r="18" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                  <g id="fan2Blades" class="rotor-spin">
+                    <path d="M 72 265 L 75 280 L 72 295 L 69 280 Z" fill="#38bdf8"/>
+                    <path d="M 57 280 L 72 277 L 87 280 L 72 283 Z" fill="#38bdf8"/>
+                  </g>
+
+                  <!-- Flèches échange thermique air extérieur -->
+                  <g id="airHeatArrows">
+                    <text id="airHeatLabel" x="32" y="152" fill="#f97316" font-size="10" font-family="JetBrains Mono" font-weight="700">REJET CHALEUR ↑</text>
+                  </g>
+
+                  <text x="150" y="346" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Batterie Air Ext.</text>
+                  <text id="svgAirCoilRole" x="150" y="360" text-anchor="middle" fill="#f97316" font-size="10" font-family="JetBrains Mono">CONDENSEUR</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 2 : COMPRESSEUR À PISTON HERMÉTIQUE VERTICAL       -->
+                <!-- ========================================================= -->
+                <g id="organ_compressor" class="svg-organ" onclick="selectOrgan('compressor')">
+                  <!-- Piquage Refoulement HP au sommet -->
+                  <rect x="299" y="167" width="12" height="8" rx="2" fill="#475569"/>
+                  <!-- Piquage Aspiration BP sur flanc droit bas -->
+                  <rect x="323" y="226" width="8" height="12" rx="2" fill="#475569"/>
+
+                  <!-- Carcasse verticale cylindrique hermétique avec dôme bombé -->
+                  <path d="M 284 191 C 284 173, 326 173, 326 191 L 326 244 C 326 248, 284 248, 284 244 Z" fill="#161f32" stroke="#38bdf8" stroke-width="2.2"/>
+                  <line x1="285" y1="191" x2="325" y2="191" stroke="#334155" stroke-width="1.2"/>
+                  <line x1="285" y1="238" x2="325" y2="238" stroke="#334155" stroke-width="1.2"/>
+
+                  <!-- Boîtier électrique latéral gauche & voyant d'état -->
+                  <rect x="275" y="198" width="9" height="22" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1.3"/>
+                  <circle id="compStatusLed" cx="279.5" cy="204" r="2.2" fill="#10b981"/>
+
+                  <!-- Mécanisme interne : Cylindre, Clapets BP/HP, Piston, Bielle & Vilebrequin -->
+                  <g id="compPistonMechanism">
+                    <rect x="295" y="184" width="20" height="26" rx="1.5" fill="#0b0f17" stroke="#64748b" stroke-width="1.3"/>
+                    <line x1="295" y1="188" x2="315" y2="188" stroke="#94a3b8" stroke-width="1.2"/>
+                    <line id="compValveSuc" x1="297" y1="188" x2="303" y2="188" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+                    <line id="compValveDis" x1="307" y1="188" x2="313" y2="188" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+                    <rect id="compChamberGas" x="296.2" y="189" width="17.6" height="9" fill="#38bdf8" opacity="0.35"/>
+
+                    <circle cx="305" cy="226" r="12.5" fill="#0b0f17" stroke="#334155" stroke-width="1.3"/>
+                    <circle cx="305" cy="226" r="8.5" fill="#1e293b" stroke="#475569" stroke-width="1.3"/>
+                    <line id="compCrankArm" x1="305" y1="226" x2="305" y2="220.5" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+                    <line id="compConRod" x1="305" y1="220.5" x2="305" y2="202.5" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle id="compCrankPin" cx="305" cy="220.5" r="2.1" fill="#38bdf8" stroke="#0f172a" stroke-width="0.8"/>
+
+                    <g id="compPistonHead" transform="translate(0, 0)">
+                      <rect x="296.2" y="198" width="17.6" height="9" rx="1" fill="#94a3b8" stroke="#e2e8f0" stroke-width="0.9"/>
+                      <line x1="296.5" y1="200" x2="313.5" y2="200" stroke="#0f172a" stroke-width="1"/>
+                      <line x1="296.5" y1="202.2" x2="313.5" y2="202.2" stroke="#0f172a" stroke-width="1"/>
+                      <circle cx="305" cy="204.5" r="1.9" fill="#0ea5e9" stroke="#0f172a" stroke-width="0.7"/>
+                    </g>
+                  </g>
+
+                  <!-- Socle d'assise & plots anti-vibratiles au sol -->
+                  <rect x="278" y="246" width="54" height="4" rx="1.5" fill="#475569"/>
+                  <rect x="282" y="250" width="9" height="4" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+                  <rect x="319" y="250" width="9" height="4" rx="1" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+
+                  <text x="270" y="205" text-anchor="end" fill="#e2e8f0" font-size="11" font-weight="700">Compresseur</text>
+                  <text id="svgCompSpeed" x="270" y="219" text-anchor="end" fill="#38bdf8" font-size="10.5" font-family="JetBrains Mono" font-weight="700">78 % (62 Hz)</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 3 : VANNE D'INVERSION 4 VOIES MÉCANIQUE DÉTAILLÉE  -->
+                <!-- ========================================================= -->
+                <g id="organ_four_way" class="svg-organ" onclick="selectOrgan('four_way')">
+                  <path d="M 366 112 L 352 112 L 352 76 L 478 76" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2 1"/>
+                  <path d="M 484 112 L 494 112 L 494 84" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="2 1"/>
+                  <path d="M 425 180 L 484 180 L 484 96" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.75"/>
+
+                  <rect x="366" y="88" width="118" height="48" rx="22" fill="#2a1215" stroke="#ef4444" stroke-width="2"/>
+                  <rect x="418" y="82" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="388" y="135" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="418" y="135" width="14" height="7" rx="2" fill="#475569"/>
+                  <rect x="448" y="135" width="14" height="7" rx="2" fill="#475569"/>
+
+                  <text x="425" y="100" text-anchor="middle" fill="#fca5a5" font-size="8" font-family="JetBrains Mono" font-weight="700">HP REF</text>
+
+                  <g id="valve4WaySlider" style="transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); transform: translateX(0px);">
+                    <rect x="382" y="94" width="7" height="36" rx="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="1"/>
+                    <rect x="466" y="94" width="7" height="36" rx="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="1"/>
+                    <line x1="389" y1="112" x2="466" y2="112" stroke="#94a3b8" stroke-width="2"/>
+                    <path d="M 416 135 L 416 113 Q 416 104 426 104 L 454 104 Q 464 104 464 113 L 464 135 Z" fill="#172554" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="440" y="123" text-anchor="middle" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono" font-weight="700">CAVITÉ BP</text>
+                  </g>
+
+                  <rect x="476" y="72" width="24" height="24" rx="4" fill="#1e293b" stroke="#a855f7" stroke-width="1.8"/>
+                  <circle id="valve4WayCoilLed" cx="488" cy="84" r="4.5" fill="#475569"/>
+                  <text x="505" y="82" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono" font-weight="700">Bobine V4V</text>
+                  <text id="valve4WayCoilText" x="505" y="93" fill="#94a3b8" font-size="8.5" font-family="JetBrains Mono">0V (Repos)</text>
+
+                  <text x="425" y="45" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Vanne 4 Voies (V4V)</text>
+                  <text id="svg4WayState" x="425" y="56" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">TIROIR: FROID</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 4 : DÉTENDEUR ÉLECTRONIQUE BI-FLUX (EEV)           -->
+                <!-- ========================================================= -->
+                <g id="organ_eev" class="svg-organ" onclick="selectOrgan('eev')">
+                  <polygon points="365,400 400,415 365,430" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+                  <polygon points="435,400 400,415 435,430" fill="#1e293b" stroke="#06b6d4" stroke-width="2"/>
+                  <rect x="392" y="382" width="16" height="18" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+                  <line x1="400" y1="400" x2="400" y2="415" stroke="#f8fafc" stroke-width="2"/>
+                  <text x="400" y="446" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Détendeur EEV</text>
+                  <text id="svgEevOpen" x="400" y="460" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="JetBrains Mono" font-weight="700">OUV: 64 %</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 5 : BATTERIE INTÉRIEURE DÉTENTE DIRECTE (DX)       -->
+                <!-- ========================================================= -->
+                <g id="organ_dx_coil" class="svg-organ" onclick="selectOrgan('dx_coil')">
+                  <rect id="dxCoilRect" x="515" y="165" width="80" height="160" rx="10" fill="url(#dxCoilGradCool)" stroke="#38bdf8" stroke-width="2"/>
+                  <!-- Ailettes & tubes cuivre batterie DX -->
+                  <g stroke="#94a3b8" stroke-width="1.3" opacity="0.72">
+                    <line x1="528" y1="175" x2="528" y2="315"/>
+                    <line x1="541" y1="175" x2="541" y2="315"/>
+                    <line x1="555" y1="175" x2="555" y2="315"/>
+                    <line x1="569" y1="175" x2="569" y2="315"/>
+                    <line x1="582" y1="175" x2="582" y2="315"/>
+                  </g>
+                  <!-- Bac à condensats sous la batterie DX (actif en déshumidification Froid) -->
+                  <path id="condensatePan" d="M 513 326 L 520 334 L 590 334 L 597 326" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round"/>
+                  <text x="555" y="348" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Batterie DX Int.</text>
+                  <text id="svgDxCoilRole" x="555" y="362" text-anchor="middle" fill="#06b6d4" font-size="10" font-family="JetBrains Mono">ÉVAPORATEUR</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- ORGANE 6 : VENTILATEUR SOUFFLAGE (PLUG FAN) & FILTRES F7  -->
+                <!-- ========================================================= -->
+                <g id="organ_supply_fan" class="svg-organ" onclick="selectOrgan('supply_fan')">
+                  <!-- Halo d'état actif autour de la volute / roue centrifuge -->
+                  <circle id="supplyFanHalo" cx="710" cy="190" r="28" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+                  <!-- Corps circulaire du ventilateur Plug Fan -->
+                  <circle id="supplyFanCircle" cx="710" cy="190" r="23" fill="#0f172a" stroke="#10b981" stroke-width="2.4"/>
+                  <!-- Roue à aubes centrifuge rotative (6 pales incurvées, sans triangle intrus) -->
+                  <g id="supplyFanImpeller" class="pump-spin">
+                    <line x1="710" y1="172" x2="710" y2="208" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="694.4" y1="181" x2="725.6" y2="199" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="694.4" y1="199" x2="725.6" y2="181" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle cx="710" cy="190" r="5.5" fill="#0b0f17" stroke="#06b6d4" stroke-width="1.8"/>
+                  </g>
+                  <text x="710" y="153" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Ventil. Soufflage</text>
+                  <text id="svgSupplyAirFlow" x="710" y="232" text-anchor="middle" fill="#10b981" font-size="10.5" font-family="JetBrains Mono" font-weight="700">18 000 m³/h</text>
+                </g>
+
+                <!-- Filtres F7 & Caisson de Mélange Air Neuf sur la Gaine de Reprise -->
+                <g id="organ_filters_damper" class="svg-organ" onclick="selectOrgan('filters_damper')">
+                  <!-- Caisson filtre F7 + volet air neuf à x=682..738, y=274..326 -->
+                  <rect id="filterBoxRect" x="682" y="274" width="56" height="52" rx="7" fill="#0f172a" stroke="#10b981" stroke-width="1.8"/>
+                  <!-- Plis filtrants en zigzag -->
+                  <polyline points="694,280 701,290 694,300 701,310 694,320" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+                  <!-- Registre d'air neuf (volet incliné) -->
+                  <line x1="714" y1="283" x2="728" y2="295" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                  <line x1="714" y1="305" x2="728" y2="317" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                  <text x="710" y="266" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="700">Filtres F7 &amp; Air Neuf</text>
+                  <text id="svgFilterDp" x="710" y="340" text-anchor="middle" fill="#10b981" font-size="9.5" font-family="JetBrains Mono" font-weight="700">ΔP: 135 Pa • AN: 25%</text>
+                </g>
+
+                <!-- Zones Climatisées / Chauffées Bâtiment Tertiaire -->
+                <g id="organ_building" class="svg-organ" onclick="selectOrgan('building')">
+                  <rect x="830" y="106" width="122" height="268" rx="12" fill="#161f32" stroke="#475569" stroke-width="2"/>
+                  <text x="891" y="132" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">BÂTIMENT</text>
+                  <text x="891" y="147" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono">Diffuseurs &amp; Reprise</text>
+
+                  <!-- Encart interne bâtiment élargi (102 x 142 px) -->
+                  <rect x="840" y="164" width="102" height="142" rx="8" fill="#0b0f17" stroke="#334155" stroke-width="1"/>
+                  <text id="svgBuildingLoad" x="891" y="204" text-anchor="middle" fill="#38bdf8" font-size="13" font-family="JetBrains Mono" font-weight="700">86.4 kW</text>
+                  <text id="svgBuildingMode" x="891" y="226" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">MODE CONFORT</text>
+                  <text id="svgStaticPressure" x="891" y="258" text-anchor="middle" fill="#10b981" font-size="9.5" font-family="JetBrains Mono">P.Disp: 240 Pa</text>
+                  <text id="svgAirflowSwitch" x="891" y="281" text-anchor="middle" fill="#10b981" font-size="9.5" font-family="JetBrains Mono">DÉBIT AIR: OK</text>
+                </g>
+
+                <!-- ========================================================= -->
+                <!-- GAINES AÉRAULIQUES SECONDAIRES (SOUFFLAGE & REPRISE)       -->
+                <!-- ========================================================= -->
+                <!-- Gaine de Soufflage (Batterie DX -> Ventilateur Soufflage -> Bâtiment) -->
+                <path d="M 595 190 L 687 190" fill="none" stroke="#083344" stroke-width="12" stroke-linecap="round"/>
+                <path d="M 733 190 L 830 190" fill="none" stroke="#083344" stroke-width="12" stroke-linecap="round"/>
+                <path id="ductAirSupply" d="M 595 190 L 687 190 M 733 190 L 830 190" fill="none" stroke="#06b6d4" stroke-width="5" stroke-linecap="round" class="pipe-flow-fwd"/>
+
+                <!-- Gaine de Reprise & Mélange (Bâtiment -> Filtres/Air Neuf -> Batterie DX) -->
+                <path d="M 830 300 L 738 300" fill="none" stroke="#172554" stroke-width="12" stroke-linecap="round"/>
+                <path d="M 682 300 L 595 300" fill="none" stroke="#172554" stroke-width="12" stroke-linecap="round"/>
+                <path id="ductAirReturn" d="M 830 300 L 738 300 M 682 300 L 595 300" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" class="pipe-flow-fwd"/>
+
+                <!-- ========================================================= -->
+                <!-- ÉTIQUETTES TÉLÉMESURES EN DIRECT SUR LE SYNOPTIQUE        -->
+                <!-- ========================================================= -->
+
+                <!-- Télémesure HP (Haute Pression) : 132 x 46 px -->
+                <g transform="translate(162, 52)">
+                  <rect x="0" y="0" width="132" height="46" rx="6" fill="#0f172a" stroke="#ef4444" stroke-width="1.2"/>
+                  <text x="10" y="17" fill="#fca5a5" font-size="9.5" font-family="JetBrains Mono" font-weight="700">HP (REFOUL.)</text>
+                  <text id="svgHpVal" x="10" y="35" fill="#ef4444" font-size="11" font-family="JetBrains Mono" font-weight="700">25.4 bar / 42°C</text>
+                </g>
+
+                <!-- Télémesure BP (Aspiration directe Compresseur) : 154 x 48 px -->
+                <g transform="translate(232, 266)">
+                  <rect x="0" y="0" width="154" height="48" rx="6" fill="#0f172a" stroke="#3b82f6" stroke-width="1.2"/>
+                  <text x="10" y="15" fill="#93c5fd" font-size="9" font-family="JetBrains Mono" font-weight="700">BP ASPIRATION (VAP.)</text>
+                  <text id="svgBpVal" x="10" y="30" fill="#38bdf8" font-size="11" font-family="JetBrains Mono" font-weight="700">8.6 bar / +4.2°C</text>
+                  <text id="svgSuctionTemp" x="10" y="42" fill="#7dd3fc" font-size="9" font-family="JetBrains Mono">T° Asp: +10.4°C</text>
+                </g>
+
+                <!-- Surchauffe & Sous-refroidissement : 142 x 44 px -->
+                <g transform="translate(212, 355)">
+                  <rect x="0" y="0" width="142" height="44" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+                  <text id="svgSuperheat" x="10" y="17" fill="#38bdf8" font-size="10" font-family="JetBrains Mono">Surchauffe: 6.2 K</text>
+                  <text id="svgSubcool" x="10" y="34" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">Sous-refr.: 4.8 K</text>
+                </g>
+
+                <!-- Télémesure Air Soufflé : 176 x 48 px -->
+                <g transform="translate(642, 74)">
+                  <rect x="0" y="0" width="176" height="48" rx="6" fill="#0f172a" stroke="#06b6d4" stroke-width="1.3"/>
+                  <text x="10" y="16" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">T° AIR SOUFFLÉ</text>
+                  <text id="svgAirSupplyTemp" x="10" y="36" fill="#06b6d4" font-size="12.5" font-family="JetBrains Mono" font-weight="700">14.0 °C (Cons: 14.0)</text>
+                </g>
+
+                <!-- Télémesure Air Reprise : 176 x 48 px -->
+                <g transform="translate(642, 366)">
+                  <rect x="0" y="0" width="176" height="48" rx="6" fill="#0f172a" stroke="#3b82f6" stroke-width="1.3"/>
+                  <text x="10" y="16" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono" font-weight="700">T° AIR REPRISE</text>
+                  <text id="svgAirReturnTemp" x="10" y="36" fill="#60a5fa" font-size="12.5" font-family="JetBrains Mono" font-weight="700">24.5 °C (ΔT 10.5K)</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- BARRE DE TELEMESURES RAPIDES SOUS LE SYNOPTIQUE -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-1">
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Pression HP / T° Cond.</span>
+                <span id="kpiHp" class="font-mono text-sm font-bold text-red-400">25.4 bar / 42.1 °C</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Pression BP / T° Évap.</span>
+                <span id="kpiBp" class="font-mono text-sm font-bold text-cyan-400">8.6 bar / +4.2 °C</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Surchauffe / Sous-refr.</span>
+                <span id="kpiShSc" class="font-mono text-sm font-bold text-amber-300">6.2 K / 4.8 K</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Régime Compresseur</span>
+                <span id="kpiComp" class="font-mono text-sm font-bold text-blue-400">78 % • 62 Hz</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Débit Air & P. Dispo</span>
+                <span id="kpiAirFlow" class="font-mono text-sm font-bold text-emerald-400">18 000 m³/h • 240 Pa</span>
+              </div>
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-2.5">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold block">Performance (EER/COP)</span>
+                <span id="kpiCopCard" class="font-mono text-sm font-bold text-emerald-300">3.92 (86.4 kW)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANNEAU LATÉRAL : FICHE DÉTAILLÉE DE L'ORGANE SÉLECTIONNÉ -->
+          <div class="xl:col-span-4 bg-[#111827] border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div>
+              <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-bold">Inspection Organe GTB</span>
+                  <h3 id="organPanelTitle" class="text-base font-bold text-white mt-0.5">Compresseur Hermétique Inverter</h3>
+                </div>
+                <span id="organPanelBadge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">NOMINAL</span>
+              </div>
+
+              <!-- Sélecteur rapide d'organes -->
+              <div class="flex flex-wrap gap-1.5 my-3">
+                <button onclick="selectOrgan('compressor')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-cyan-300 border border-cyan-500/40" data-organ="compressor">Compresseur</button>
+                <button onclick="selectOrgan('four_way')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="four_way">Vanne 4 Voies</button>
+                <button onclick="selectOrgan('air_coil')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="air_coil">Batterie Ext.</button>
+                <button onclick="selectOrgan('eev')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="eev">Détendeur EEV</button>
+                <button onclick="selectOrgan('dx_coil')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="dx_coil">Batterie DX Int.</button>
+                <button onclick="selectOrgan('supply_fan')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="supply_fan">Ventil. Soufflage</button>
+                <button onclick="selectOrgan('filters_damper')" class="organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200" data-organ="filters_damper">Filtres &amp; Air Neuf</button>
+              </div>
+
+              <!-- Description technique & rôle thermodynamique -->
+              <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-3 space-y-2">
+                <p id="organPanelDesc" class="text-xs text-slate-300 leading-relaxed">
+                  Compresseur hermétique Inverter piloté par variateur de fréquence (30 à 90 Hz). Adapte en continu le débit massique de fluide R32 selon l'écart entre la température d'air soufflé/reprise et la consigne GTB.
+                </p>
+                <div class="pt-2 border-t border-slate-800/80">
+                  <span class="text-[10px] font-mono uppercase text-slate-400">État Cycle Actuel :</span>
+                  <p id="organCycleContext" class="text-xs font-medium text-cyan-300 mt-0.5">Compression R32 de 9.2 bar vers 25.4 bar à 78% de charge.</p>
+                </div>
+              </div>
+
+              <!-- Tableau des paramètres instantanés de l'organe -->
+              <div class="mt-3 space-y-1.5" id="organMetricsList">
+                <!-- Généré dynamiquement par JS -->
+              </div>
+            </div>
+
+            <!-- Point de vigilance maintenance -->
+            <div class="mt-4 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+              <div class="flex items-center gap-2 text-amber-400 text-xs font-bold">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Point de contrôle frigoriste</span>
+              </div>
+              <p id="organMaintenanceTip" class="text-xs text-amber-200/85 mt-1 leading-relaxed">
+                Contrôler la surchauffe à l'aspiration (5 à 7 K) et la température de refoulement (&lt; 105 °C) pour préserver la tenue thermique de l'huile.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- MODULE SÉCURITÉ FRIGORIFIQUE, INJECTION DE PANNES & JOURNAL ALARMES -->
+        <!-- =================================================================== -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          
+          <!-- Chaînes de sécurité & Simulateur de défauts (7 cols) -->
+          <div class="xl:col-span-7 bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+              <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                  Chaîne de Sécurité Frigorifique & Aéraulique
+                </h3>
+                <p class="text-xs text-slate-400">Supervision des pressostats HP/BP, pressostat différentiel d'air, antigel batterie DX et fuite R32.</p>
+              </div>
+              <button onclick="acknowledgeAndResetAlarms()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition">
+                Acquitter & Réarmer Sécurités
+              </button>
+            </div>
+
+            <!-- Grille des 6 sécurités matérielles -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="safetyGrid">
+              <!-- Généré dynamiquement -->
+            </div>
+
+            <!-- Simulateur d'incidents terrain -->
+            <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Simulateur de Défauts Terrain PAC Air-Air (Tests Sécurité GTB)</span>
+                <button onclick="resetFaultCondition()" class="text-xs text-cyan-400 hover:underline font-medium">Rétablir conditions saines</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="injectFault('HP_TRIP')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                  ⚡ Déclenchement HP (&gt;38 bar)
+                </button>
+                <button onclick="injectFault('AIRFLOW_LOSS')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                  🌀 Défaut Ventilateur Intérieur DX
+                </button>
+                <button onclick="injectFault('ANTIFREEZE')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                  ❄ Alarme Antigel Batterie DX
+                </button>
+                <button onclick="injectFault('GAS_LEAK')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-xs font-semibold text-red-300 transition">
+                  ☣ Fuite Fluide R32
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Journal des événements & alarmes horodaté (5 cols) -->
+          <div class="xl:col-span-5 bg-[#111827] border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Journal d'Événements & Alarmes GTB</h3>
+                <p class="text-xs text-slate-400">Historique horodaté des bascules de cycle, défauts et acquittements.</p>
+              </div>
+              <span id="alarmCounterBadge" class="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">0 alarme</span>
+            </div>
+
+            <div id="eventLogList" class="mt-3 space-y-2 max-h-[250px] overflow-y-auto pr-1 font-mono text-xs">
+              <!-- Logs injectés par JS -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ONGLET 2 : COURBES DE FONCTIONNEMENT & ANALYSE ÉNERGÉTIQUE            -->
+      <!-- ===================================================================== -->
+      <section id="viewEnergy" class="hidden space-y-4">
+        
+        <!-- Bandeau KPIs Énergétiques -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <span class="text-xs text-slate-400 font-medium">Puissance Frigo / Calorifique</span>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="energyThermalKw" class="font-mono text-2xl font-bold text-cyan-400">86.4 kW</span>
+              <span id="energyThermalTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">FROID DX</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Puissance totale sur l'air traité (sensible + latent)</p>
+          </div>
+
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <span class="text-xs text-slate-400 font-medium">Puissance Électrique Absorbée</span>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="energyElecKw" class="font-mono text-2xl font-bold text-amber-400">22.0 kWe</span>
+              <span class="text-[11px] font-mono text-slate-400">Comp + Ventil</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Compresseur + Ventilateurs Ext. + Soufflage</p>
+          </div>
+
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <span class="text-xs text-slate-400 font-medium">EER / COP Instantané</span>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="energyCopInst" class="font-mono text-2xl font-bold text-emerald-400">3.92</span>
+              <span id="energyCopAvg" class="text-[11px] font-mono text-emerald-300">Moy: 3.89</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Rendement thermodynamique Air-Air</p>
+          </div>
+
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <span class="text-xs text-slate-400 font-medium">Consommation Cumulée Session</span>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="energyKwhTotal" class="font-mono text-2xl font-bold text-white">64.2 kWh</span>
+              <span class="text-[11px] font-mono text-slate-400">Compteur</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Énergie électrique absorbée mesurée</p>
+          </div>
+
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <span class="text-xs text-slate-400 font-medium">Coût d'Exploitation Estimé</span>
+            <div class="flex items-baseline justify-between mt-1">
+              <span id="energyCostHour" class="font-mono text-2xl font-bold text-blue-400">3.96 €/h</span>
+              <span id="energyCostDay" class="text-[11px] font-mono text-slate-300">~95 €/j</span>
+            </div>
+            <p id="energyTariffLabel" class="text-[11px] text-slate-500 mt-1">Base tarifaire : 0.180 €/kWh</p>
+          </div>
+        </div>
+
+        <!-- Contrôle Simulation Graphiques -->
+        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Acquisition temps réel des courbes GTB (pas de scrutation 1.5s)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnToggleSim" onclick="toggleSimulationPause()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+              ⏸ Pause Acquisition
+            </button>
+            <button onclick="resetChartsHistory()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+              ↺ Réinitialiser Courbes
+            </button>
+          </div>
+        </div>
+
+        <!-- 2 Graphiques Chart.js -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <h3 class="text-sm font-bold text-white mb-1">Puissance Thermique / Frigorifique, Électrique & EER/COP</h3>
+            <p class="text-xs text-slate-400 mb-3">Suivi simultané de la puissance sur l'air (kW), de la puissance absorbée (kWe) et du rendement.</p>
+            <div class="h-[300px] w-full">
+              <canvas id="powerChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4">
+            <h3 class="text-sm font-bold text-white mb-1">Profil des Températures Air & Fluide Frigorigène</h3>
+            <p class="text-xs text-slate-400 mb-3">T° Extérieure, Air Soufflé, Air Reprise, T° Condensation et T° Évaporation (°C).</p>
+            <div class="h-[300px] w-full">
+              <canvas id="tempChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ONGLET 3 : 10 CAS PRATIQUES / FORMATION CVC & GTB                     -->
+      <!-- ===================================================================== -->
+      <section id="viewTraining" class="hidden space-y-4">
+        
+        <!-- En-tête pédagogique & Score -->
+        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-cyan-400 font-bold">Simulateur Pédagogique & Habilitation CVC / GTB Air-Air</span>
+            <h2 class="text-lg font-bold text-white mt-0.5">10 Cas Pratiques de Diagnostic sur PAC Air-Air Réversible DX</h2>
+            <p class="text-xs text-slate-400 mt-1">Analysez les télémesures frigorifiques et aérauliques GTB, identifiez l'origine de la dérive et validez votre diagnostic.</p>
+          </div>
+          <div class="flex items-center gap-4 bg-[#0b0f17] border border-slate-800 rounded-xl px-4 py-3 shrink-0">
+            <div>
+              <span class="text-[11px] uppercase text-slate-400 block font-semibold">Score Technicien</span>
+              <span id="trainingScoreBig" class="font-mono text-2xl font-bold text-emerald-400">0 / 10</span>
+            </div>
+            <div class="h-8 w-px bg-slate-800"></div>
+            <div>
+              <span class="text-[11px] uppercase text-slate-400 block font-semibold">Progression</span>
+              <span id="trainingProgressText" class="font-mono text-sm font-bold text-slate-200">0% validé</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grille : Liste des 10 scénarios (4 cols) + Espace Résolution (8 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          
+          <!-- Menu latéral des 10 cas -->
+          <div class="lg:col-span-4 bg-[#111827] border border-slate-800 rounded-2xl p-3 space-y-1.5 max-h-[680px] overflow-y-auto" id="caseListContainer">
+            <!-- Rempli dynamiquement -->
+          </div>
+
+          <!-- Détail du cas sélectionné -->
+          <div class="lg:col-span-8 bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-4" id="caseDetailContainer">
+            <!-- Rempli dynamiquement -->
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE PARAMÈTRES & CONSIGNES GTB                                     -->
+  <!-- ===================================================================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="text-base font-bold text-white">Paramètres & Consignes de Régulation GTB</h3>
+        <button onclick="toggleSettingsModal(false)" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="bg-[#0b0f17] p-3 rounded-xl border border-slate-800">
+          <label class="block text-slate-400 font-semibold mb-1">Consigne Ambiance (Mode Froid)</label>
+          <div class="flex items-center gap-2">
+            <input id="cfgCoolSetpoint" type="number" step="0.5" min="18" max="28" value="24.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-cyan-400 font-bold">
+            <span class="font-mono text-slate-400">°C</span>
+          </div>
+        </div>
+
+        <div class="bg-[#0b0f17] p-3 rounded-xl border border-slate-800">
+          <label class="block text-slate-400 font-semibold mb-1">Consigne Ambiance (Mode PAC)</label>
+          <div class="flex items-center gap-2">
+            <input id="cfgHeatSetpoint" type="number" step="0.5" min="17" max="25" value="21.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-orange-400 font-bold">
+            <span class="font-mono text-slate-400">°C</span>
+          </div>
+        </div>
+
+        <div class="bg-[#0b0f17] p-3 rounded-xl border border-slate-800">
+          <label class="block text-slate-400 font-semibold mb-1">Seuil Bascule Mode Auto (T° Ext)</label>
+          <div class="flex items-center gap-2">
+            <input id="cfgAutoThreshold" type="number" step="0.5" min="10" max="24" value="16.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-slate-200 font-bold">
+            <span class="font-mono text-slate-400">°C</span>
+          </div>
+        </div>
+
+        <div class="bg-[#0b0f17] p-3 rounded-xl border border-slate-800">
+          <label class="block text-slate-400 font-semibold mb-1">Seuil Sécurité Pressostat HP Max</label>
+          <div class="flex items-center gap-2">
+            <input id="cfgHpMax" type="number" step="0.5" min="30" max="42" value="38.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-red-400 font-bold">
+            <span class="font-mono text-slate-400">bar</span>
+          </div>
+        </div>
+
+        <div class="bg-[#0b0f17] p-3 rounded-xl border border-slate-800 sm:col-span-2">
+          <label class="block text-slate-400 font-semibold mb-1">Tarif Électricité (€/kWh)</label>
+          <div class="flex items-center gap-2">
+            <input id="cfgKwhPrice" type="number" step="0.01" min="0.05" max="1.00" value="0.18" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-blue-400 font-bold">
+            <span class="font-mono text-slate-400">€</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="toggleSettingsModal(false)" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">Annuler</button>
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">Enregistrer & Appliquer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ZONE D'IMPRESSION RAPPORT D'INTERVENTION PDF (Masquée à l'écran)      -->
+  <!-- ===================================================================== -->
+  <div id="printReportArea" class="hidden p-8 max-w-4xl mx-auto">
+    <!-- Rempli dynamiquement avant window.print() -->
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIQUE JAVASCRIPT COMPLÈTE (MODÈLE THERMODYNAMIQUE, GTB, CHARTS, CAS)-->
+  <!-- ========================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. ÉTAT GLOBAL DE L'INSTALLATION GTB PAC AIR-AIR DX
+    // =========================================================================
+    const state = {
+      thermalModeSelect: 'COOL', // 'COOL' | 'HEAT' | 'AUTO'
+      effectiveCycle: 'COOL',    // 'COOL' | 'HEAT'
+      buildingMode: 'CONFORT',   // 'CONFORT' | 'NUIT' | 'WEEKEND' | 'DEROGATION'
+      extTemp: 28.0,
+
+      // Consignes & seuils configurables PAC Air-Air
+      coolSetpoint: 24.0,        // T° Ambiance reprise en mode Froid
+      heatSetpoint: 21.0,        // T° Ambiance reprise en mode Chaud PAC
+      autoSwitchTemp: 16.0,
+      hpMaxThreshold: 38.0,
+      bpMinThreshold: 4.2,
+      kwhPrice: 0.18,
+
+      // Grandeurs thermodynamiques & aérauliques directes DX
+      hpPressure: 25.4,
+      condTemp: 42.1,
+      bpPressure: 9.2,
+      evapTemp: 4.2,
+      superheat: 6.2,
+      subcooling: 4.8,
+      compSpeed: 78,
+      eevOpening: 64,
+      airSupplyTemp: 14.0,
+      airReturnTemp: 24.5,
+      airDeltaT: 10.5,
+      airFlow: 4800,             // m³/h unité intérieure DX
+      thermalPowerKw: 22.4,
+      elecPowerKw: 5.7,
+      cop: 3.92,
+      cumulativeKwh: 18.4,
+      copHistorySum: 3.92,
+      copSamplesCount: 1,
+
+      // Défauts & Sécurités
+      activeFault: null, // null | 'HP_TRIP' | 'AIRFLOW_LOSS' | 'ANTIFREEZE' | 'GAS_LEAK'
+      safetyLatched: false,
+      safeties: {
+        hpSwitch: true,
+        bpSwitch: true,
+        airflowSwitch: true,
+        antifreeze: true,
+        compThermal: true,
+        gasDetector: true
+      },
+
+      // UI & Simulation
+      selectedOrgan: 'compressor',
+      simPaused: false,
+      logs: [],
+      selectedCaseIndex: 0,
+      completedCases: {}
+    };
+
+    // =========================================================================
+    // 2. BASE DE CONNAISSANCES DES 5 ORGANES DU CIRCUIT FRIGORIFIQUE DX
+    // =========================================================================
+    const organsMetadata = {
+      compressor: {
+        title: "Compresseur Hermétique Inverter (R32)",
+        desc: "Compresseur hermétique piloté par variateur de fréquence (30 à 90 Hz). Adapte en continu le débit massique de fluide R32 selon l'écart entre la température de reprise ambiance et la consigne GTB.",
+        tip: "Contrôler la surchauffe à l'aspiration (5 à 7 K) et la température de refoulement (< 105 °C) pour préserver la tenue thermique de l'huile."
+      },
+      four_way: {
+        title: "Vanne d'Inversion de Cycle 4 Voies",
+        desc: "Vanne pilote électromagnétique permettant d'inverser le rôle des deux échangeurs à ailettes : en mode Froid, le gaz chaud refoulé va vers l'échangeur extérieur ; en mode Chaud (PAC), il est dirigé vers l'unité intérieure DX.",
+        tip: "Lors d'une inversion de cycle, vérifier un ΔP minimum de 2.5 bar entre HP et BP pour assurer le basculement franc du tiroir interne sans position intermédiaire."
+      },
+      air_coil: {
+        title: "Échangeur Extérieur Air / Fluide & Ventilateurs EC",
+        desc: "Batterie à ailettes aluminium équipée de deux motoventilateurs axiaux à commutation électronique (EC). Agit comme condenseur (rejet de chaleur) en mode Froid et comme évaporateur (captation sur l'air extérieur) en mode Chaud.",
+        tip: "Surveiller l'encrassement des ailettes en été (risque coupure HP) et le givrage en hiver lorsque T° ext < +5 °C (cycles de dégivrage par inversion)."
+      },
+      eev: {
+        title: "Détendeur Électronique Bi-Flux (EEV)",
+        desc: "Organe de détente pas-à-pas piloté par le régulateur de surchauffe. Abaisse la pression du fluide liquide HP vers la BP dans les deux sens de circulation (Froid et Chaud).",
+        tip: "Une ouverture EEV saturée à 100 % avec une surchauffe élevée (> 12 K) traduit généralement un manque de charge en fluide R32 ou un filtre déshydrateur colmaté."
+      },
+      dx_coil: {
+        title: "Unité Intérieure à Détente Directe (Batterie DX)",
+        desc: "Batterie à ailettes haute efficacité avec ventilateur tangentiel/centrifuge intégré assurant le soufflage direct dans le local : refroidissement + déshumidification (bac à condensats) en été, et chauffage direct de l'air en hiver.",
+        tip: "Surveiller la sonde antigel batterie froide (seuil +2 °C), l'état de propreté du préfiltre de reprise et l'évacuation des condensats."
+      }
+    };
+
+    // =========================================================================
+    // 3. LES 10 CAS PRATIQUES / FORMATION PAC AIR-AIR DX & GTB
+    // =========================================================================
+    const trainingCases = [
+      {
+        id: 1,
+        category: "Thermodynamique DX",
+        title: "Cas 1 : Surchauffe élevée & manque de froid au soufflage",
+        context: "En plein été (T° ext = 32 °C), l'air soufflé par l'unité intérieure DX ne descend plus sous 20.5 °C (consigne ambiance 24.0 °C, reprise à 26.8 °C). Le compresseur tourne à 100 % mais ne déshumidifie plus.",
+        simPreset: { mode: 'COOL', extTemp: 32, fault: null },
+        readings: [
+          { param: "Régime & T° Ext", measured: "Froid DX / 32.0 °C", nominal: "Froid DX / 32.0 °C", status: "ok" },
+          { param: "T° Air Soufflé / Reprise", measured: "20.5 °C / 26.8 °C", nominal: "14.0 °C / 24.5 °C", status: "warn" },
+          { param: "Pression BP / T° Évap.", measured: "6.6 bar / -4.5 °C", nominal: "9.2 bar / +4.2 °C", status: "alarm" },
+          { param: "Surchauffe Aspiration", measured: "16.2 K", nominal: "5.5 à 7.0 K", status: "alarm" },
+          { param: "Sous-refroidissement", measured: "0.7 K", nominal: "4.0 à 6.0 K", status: "alarm" },
+          { param: "Ouverture Détendeur EEV", measured: "100 % (Saturé)", nominal: "60 à 75 %", status: "warn" }
+        ],
+        question: "Quel diagnostic thermodynamique explique ces relevés sur l'unité intérieure DX ?",
+        options: [
+          "Manque de charge en fluide frigorigène (R32) sur le circuit DX",
+          "Encrassement du préfiltre de reprise de l'unité intérieure",
+          "Débit d'air du ventilateur intérieur trop élevé (5 500 m³/h)",
+          "Sonde de température extérieure défectueuse"
+        ],
+        correctIndex: 0,
+        explanation: "Une BP basse (-4.5 °C) combinée à une surchauffe très élevée (16.2 K), un sous-refroidissement quasi nul (0.7 K) et un EEV ouvert à 100 % caractérise un manque de fluide R32 : l'évaporateur DX n'est alimenté qu'en vapeur surchauffée sur la majorité de sa surface. Action : recherche de fuite réglementaire, réparation et recharge au poids."
+      },
+      {
+        id: 2,
+        category: "Thermodynamique DX",
+        title: "Cas 2 : Vanne 4 voies bloquée en intersaison",
+        context: "Au printemps (T° ext = 13 °C), la PAC Air-Air bascule en mode Chaud le matin. Le compresseur tourne mais l'air soufflé reste à 19.0 °C (identique à la reprise) et les pressions HP et BP restent très proches.",
+        simPreset: { mode: 'HEAT', extTemp: 13, fault: null },
+        readings: [
+          { param: "Régime commandé", measured: "Chaud (PAC Air-Air)", nominal: "Chaud (PAC Air-Air)", status: "ok" },
+          { param: "Pression HP / BP", measured: "16.2 bar / 13.5 bar", nominal: "26.5 bar / 7.6 bar", status: "alarm" },
+          { param: "Taux de compression", measured: "1.20 (Écrasé)", nominal: "3.2 à 4.0", status: "alarm" },
+          { param: "ΔT Air (Soufflage - Reprise)", measured: "+0.2 K", nominal: "+14.0 K", status: "alarm" },
+          { param: "Intensité Compresseur", measured: "9.2 A (Faible)", nominal: "18.5 A", status: "warn" }
+        ],
+        question: "Quelle est l'origine mécanique de ce défaut de chauffage lors de l'inversion ?",
+        options: [
+          "Vanne d'inversion 4 voies bloquée en position intermédiaire (by-pass interne HP/BP)",
+          "Préfiltre de reprise colmaté sur l'unité intérieure",
+          "Consigne d'ambiance réglée trop haut à 24 °C",
+          "Ventilateurs extérieurs tournant en survitesse"
+        ],
+        correctIndex: 0,
+        explanation: "Lorsque le tiroir de la vanne 4 voies reste bloqué à mi-course (bobine pilote défaillante ou manque de ΔP lors de la commutation), le gaz chaud refoulé repasse directement à l'aspiration. Les pressions HP et BP s'équilibrent et aucune chaleur n'est cédée à l'unité intérieure DX."
+      },
+      {
+        id: 3,
+        category: "Thermodynamique DX",
+        title: "Cas 3 : Givrage échangeur extérieur & dégivrage inefficace",
+        context: "Par temps froid et humide (T° ext = +1.5 °C, HR = 93 %), la PAC Air-Air fonctionne en mode Chaud. Après 85 minutes, la BP chute jusqu'à couper en sécurité BP et la batterie extérieure est prise en glace.",
+        simPreset: { mode: 'HEAT', extTemp: 1.5, fault: null },
+        readings: [
+          { param: "T° Extérieure / Humidité", measured: "+1.5 °C / 93 %", nominal: "+1.5 °C / 93 %", status: "ok" },
+          { param: "T° Évaporation (Batterie ext)", measured: "-13.8 °C", nominal: "-4.5 °C", status: "alarm" },
+          { param: "Pression BP", measured: "4.1 bar (Coupure)", nominal: "6.8 bar", status: "alarm" },
+          { param: "Cycle de dégivrage", measured: "Absent (> 2h)", nominal: "Toutes les 45 min", status: "alarm" },
+          { param: "COP instantané", measured: "1.62", nominal: "3.20", status: "warn" }
+        ],
+        question: "Pourquoi l'évaporateur extérieur s'est-il complètement pris en glace ?",
+        options: [
+          "Sonde de température de batterie extérieure dérivée ou autorisation de dégivrage bloquée en GTB",
+          "Débit d'air du ventilateur intérieur trop important",
+          "Surchauffe réglée à 6 K sur le détendeur EEV",
+          "Consigne d'ambiance réglée à 21 °C"
+        ],
+        correctIndex: 0,
+        explanation: "Entre -2 °C et +5 °C par temps humide, la batterie extérieure givre naturellement. Si la sonde de batterie extérieure dérive (indiquant une température supérieure au seuil d'initiation) ou si le dégivrage par inversion de cycle est inhibé, le givre bloque le passage d'air et fait chuter la BP jusqu'à la coupure."
+      },
+      {
+        id: 4,
+        category: "Échange Air-Fluide",
+        title: "Cas 4 : Encrassement préfiltre unité intérieure & montée HP en mode Chaud",
+        context: "En mode Chaud, l'air soufflé atteint 44 °C (très chaud) alors que la pièce reste à 18.0 °C et que la HP grimpe jusqu'à 36.2 bar.",
+        simPreset: { mode: 'HEAT', extTemp: 7, fault: null },
+        readings: [
+          { param: "État Préfiltre Unité Intérieure", measured: "Colmaté (90 % obstrué)", nominal: "Propre", status: "alarm" },
+          { param: "Débit d'air Soufflage Int.", measured: "2 400 m³/h (-50%)", nominal: "4 800 m³/h", status: "alarm" },
+          { param: "T° Air Soufflé / Reprise", measured: "44.2 °C / 18.0 °C", nominal: "35.0 °C / 21.0 °C", status: "warn" },
+          { param: "ΔT Aéraulique", measured: "26.2 K (Excessif)", nominal: "14.0 K", status: "alarm" },
+          { param: "Pression HP / T° Cond.", measured: "36.2 bar / 56.5 °C", nominal: "27.2 bar / 44.5 °C", status: "alarm" }
+        ],
+        question: "Comment l'encrassement du préfiltre intérieur explique-t-il simultanément la hausse de T° soufflage et de HP ?",
+        options: [
+          "La chute du débit d'air réduit l'évacuation thermique sur le condenseur intérieur (P = ρ·Cp·Qv·ΔT), faisant grimper ΔT et la HP",
+          "Le préfiltre encrassé réchauffe chimiquement l'air qui le traverse",
+          "Le manque de débit d'air fait basculer la vanne 4 voies en mode Froid",
+          "Le compresseur accélère à cause d'une fuite de R32"
+        ],
+        correctIndex: 0,
+        explanation: "À puissance calorifique émise égale, si le débit d'air Qv chute de 50 % à cause du filtre colmaté, l'échauffement ΔT de l'air augmente proportionnellement (26.2 K). La température de condensation grimpe à 56.5 °C, dégradant le COP et menaçant de couper en sécurité HP. Action : nettoyer/remplacer le préfiltre de l'unité intérieure."
+      },
+      {
+        id: 5,
+        category: "Échange Air-Fluide",
+        title: "Cas 5 : Encrassement batterie DX intérieure & pincement élevé en Froid",
+        context: "En mode Froid (consigne ambiance 24 °C), l'air soufflé reste à 18.8 °C alors que la BP est anormalement basse (6.8 bar / -3.8 °C) et le ventilateur intérieur tourne à vitesse nominale.",
+        simPreset: { mode: 'COOL', extTemp: 29, fault: null },
+        readings: [
+          { param: "T° Reprise / Soufflage Air", measured: "25.5 °C / 18.8 °C", nominal: "24.5 °C / 14.0 °C", status: "warn" },
+          { param: "T° Évaporation R32", measured: "-3.8 °C (6.8 bar)", nominal: "+4.2 °C (9.2 bar)", status: "alarm" },
+          { param: "Pincement (T°Souff - T°Évap)", measured: "22.6 K (Anormal)", nominal: "9.0 à 11.0 K", status: "alarm" },
+          { param: "Surchauffe Aspiration", measured: "5.8 K (Normale)", nominal: "5.5 à 7.0 K", status: "ok" },
+          { param: "État ailettes Batterie DX", measured: "Colmatées (biofilm/poussière)", nominal: "Propres", status: "alarm" }
+        ],
+        question: "Pourquoi la BP chute-t-elle malgré une surchauffe normale de 5.8 K ?",
+        options: [
+          "L'encrassement des ailettes de la batterie DX réduit le coefficient d'échange air/fluide : l'évaporateur baisse en température pour absorber moins de chaleur",
+          "Manque de charge en fluide R32",
+          "Vanne 4 voies bloquée en position Chaud",
+          "Défaut pressostat Haute Pression"
+        ],
+        correctIndex: 0,
+        explanation: "Contrairement au manque de gaz (où la surchauffe explose), ici la surchauffe est parfaitement régulée (5.8 K) mais l'échange thermique entre l'air et le fluide est freiné par l'encrassement des ailettes. Le fluide s'évapore beaucoup plus froid (-3.8 °C) et risque de givrer la batterie. Action : nettoyage et désinfection de la batterie DX."
+      },
+      {
+        id: 6,
+        category: "Échange Air-Fluide",
+        title: "Cas 6 : Court-circuit aéraulique sur l'unité intérieure (Cassette / Plafonnier)",
+        context: "L'unité intérieure soufflage/reprise atteint très vite sa consigne (24 °C à la reprise) et coupe le compresseur, alors que le fond du bureau reste à 28.5 °C.",
+        simPreset: { mode: 'COOL', extTemp: 30, fault: null },
+        readings: [
+          { param: "T° Soufflage / Reprise Unité", measured: "13.5 °C / 23.8 °C", nominal: "14.0 °C / 24.5 °C", status: "ok" },
+          { param: "T° Ambiance fond de salle", measured: "28.5 °C (Inconfort)", nominal: "24.0 °C", status: "alarm" },
+          { param: "Volets de soufflage", measured: "Orientés vers le plafond", nominal: "45° vers la zone", status: "alarm" },
+          { param: "Régime Compresseur", measured: "25 % (Régulation atteinte)", nominal: "80 %", status: "warn" }
+        ],
+        question: "Quelle est la cause aéraulique de ce défaut de confort dans le local ?",
+        options: [
+          "L'air froid soufflé au plafond est immédiatement réaspiré par la grille de reprise (court-circuit aéraulique), leurrant la sonde de reprise",
+          "Manque de fluide frigorigène R32",
+          "Pressostat HP déclenché",
+          "Détendeur EEV fermé à 0 %"
+        ],
+        correctIndex: 0,
+        explanation: "Si les déflecteurs de soufflage renvoient l'air froid directement vers la grille de reprise (ou si une cloison bloque le jet d'air), la sonde de reprise mesure 23.8 °C et réduit la puissance du compresseur alors que la zone occupée reste à 28.5 °C."
+      },
+      {
+        id: 7,
+        category: "Sécurités & Alarmes",
+        title: "Cas 7 : Déclenchement HP par recyclage d'air chaud extérieur",
+        context: "Lors d'une journée chaude (T° ext = 35 °C), le groupe extérieur déclenche en alarme critique « DÉFAUT PRESSOSTAT HP » après 25 minutes de marche.",
+        simPreset: { mode: 'COOL', extTemp: 35, fault: 'HP_TRIP' },
+        readings: [
+          { param: "État Groupe", measured: "ARRÊT SÉCURITÉ HP", nominal: "EN SERVICE", status: "alarm" },
+          { param: "Pic HP enregistré", measured: "38.6 bar (T°Cond 60°C)", nominal: "< 34.0 bar", status: "alarm" },
+          { param: "T° Air entrée Condenseur", measured: "46.5 °C (Recyclage)", nominal: "35.0 °C (Air amb.)", status: "alarm" },
+          { param: "Batterie extérieure", measured: "Propre", nominal: "Propre", status: "ok" },
+          { param: "Réarmement pressostat HP", measured: "Verrouillé (Manuel)", nominal: "Verrouillé", status: "ok" }
+        ],
+        question: "Quelle est la cause aéraulique de cette montée de pression HP à 38.6 bar ?",
+        options: [
+          "Recyclage aéraulique de l'air chaud rejeté par les ventilateurs extérieurs vers l'aspiration de la batterie (obstacle/mur trop proche)",
+          "Manque de fluide frigorigène R32",
+          "Ventilateur intérieur en survitesse",
+          "Consigne d'ambiance réglée à 25 °C"
+        ],
+        correctIndex: 0,
+        explanation: "Bien que l'air ambiant soit à 35 °C, l'air entrant dans le condenseur atteint 46.5 °C car l'air chaud rejeté reboucle sur l'aspiration (mur/acrotère proche ou déflecteur de rejet manquant). La température de condensation grimpe à 60 °C (38.6 bar) et déclenche le pressostat HP à réarmement manuel."
+      },
+      {
+        id: 8,
+        category: "Sécurités & Alarmes",
+        title: "Cas 8 : Alarme Antigel Batterie DX & défaut ventilateur intérieur",
+        context: "En mode Froid, l'installation coupe brutalement avec double alarme « DÉFAUT DÉBIT D'AIR INTÉRIEUR » et « ALARME ANTIGEL BATTERIE DX ».",
+        simPreset: { mode: 'COOL', extTemp: 26, fault: 'AIRFLOW_LOSS' },
+        readings: [
+          { param: "Contrôle Débit / Rotation Vent. Int.", measured: "DÉFAUT (0 tr/min)", nominal: "OK (4 800 m³/h)", status: "alarm" },
+          { param: "T° Batterie DX (Sonde antigel)", measured: "+0.8 °C (Chute brusque)", nominal: "+5.5 °C", status: "alarm" },
+          { param: "État Compresseur", measured: "Arrêt immédiat sécurité", nominal: "En service", status: "ok" }
+        ],
+        question: "Pourquoi le compresseur doit-il être asservi au fonctionnement du ventilateur intérieur ?",
+        options: [
+          "Sans débit d'air sur la batterie DX, l'évaporation plonge sous 0 °C en quelques secondes, givrant les condensats et risquant un coup de liquide au compresseur",
+          "Pour économiser l'électricité du détendeur EEV",
+          "Pour éviter que la vanne 4 voies ne s'inverse toute seule",
+          "Pour augmenter la pression HP extérieure"
+        ],
+        correctIndex: 0,
+        explanation: "En mode Froid, la batterie DX évapore autour de +4 °C grâce à l'apport calorifique des 4 800 m³/h d'air intérieur. Si le ventilateur intérieur s'arrête (défaut moteur EC ou turbine bloquée), le fluide R32 ne s'évapore plus, gèle l'eau de condensation sur les ailettes et retourne à l'état liquide au compresseur."
+      },
+      {
+        id: 9,
+        category: "Régulation GTB",
+        title: "Cas 9 : Courts-cycles compresseur en mi-saison (faible charge)",
+        context: "L'historique GTB signale 13 démarrages/heure du compresseur en mi-saison (T° ext = 19 °C), dépassant la limite constructeur de 6 démarrages/heure.",
+        simPreset: { mode: 'COOL', extTemp: 19, fault: null },
+        readings: [
+          { param: "Démarrages Compresseur", measured: "13 / heure (Critique)", nominal: "< 6 / heure", status: "alarm" },
+          { param: "Durée moyenne de cycle", measured: "2 min 20 s", nominal: "> 10 min", status: "alarm" },
+          { param: "Différentiel / Bande morte GTB", measured: "0.4 K (±0.2 K)", nominal: "2.0 K (±1.0 K)", status: "alarm" },
+          { param: "Charge thermique local", measured: "16 % (Faible charge)", nominal: "50–100 %", status: "ok" }
+        ],
+        question: "Quels réglages GTB permettent d'éliminer ces courts-cycles sur une PAC Air-Air ?",
+        options: [
+          "Élargir la bande morte de régulation, imposer une temporisation anti-court-cycle (6 min) et exploiter la modulation Inverter minimale",
+          "Réduire la vitesse du ventilateur intérieur à l'arrêt",
+          "Abaisser la consigne d'ambiance froid à 18 °C",
+          "Forcer la vanne 4 voies en mode Chaud"
+        ],
+        correctIndex: 0,
+        explanation: "En Air-Air, l'inertie thermique de l'air est très faible. En faible charge (16 %), même au régime minimal (30 Hz), la consigne est atteinte en 2 minutes. Élargir le différentiel et activer la temporisation anti-court-cycle protège le compresseur et son lubrifiant."
+      },
+      {
+        id: 10,
+        category: "Régulation GTB",
+        title: "Cas 10 : Dérive de sonde de température de reprise ambiance (+4.5 K)",
+        context: "En mode Chaud (consigne ambiance 21 °C), la GTB affiche 22.5 °C à la reprise et maintient le groupe à l'arrêt, alors que les occupants mesurent 18.0 °C dans le bureau.",
+        simPreset: { mode: 'HEAT', extTemp: 9, fault: null },
+        readings: [
+          { param: "T° Reprise Ambiance (Sonde GTB)", measured: "22.5 °C", nominal: "21.0 °C", status: "ok" },
+          { param: "Thermomètre étalon ambiance", measured: "18.0 °C", nominal: "21.0 °C", status: "alarm" },
+          { param: "Écart sonde (Offset)", measured: "+4.5 K", nominal: "±0.3 K", status: "alarm" },
+          { param: "Demande chauffage GTB", measured: "0 % (Consigne atteinte)", nominal: "65 %", status: "warn" }
+        ],
+        question: "Quelle action de maintenance métrologique résout immédiatement l'inconfort ?",
+        options: [
+          "Vérifier l'emplacement/câblage de la sonde de reprise (éviter proximité électronique/plafond chaud) et appliquer l'étalonnage (offset -4.5 K) ou remplacer la sonde",
+          "Augmenter la pression HP max à 41 bar",
+          "Remplacer le détendeur électronique EEV",
+          "Débrancher les ventilateurs extérieurs"
+        ],
+        correctIndex: 0,
+        explanation: "La sonde de reprise présente un décalage positif de +4.5 K (résistance de contact sur sonde CTN/PT100 ou influence thermique interne de l'unité). Le régulateur GTB croit la consigne dépassée (22.5 °C > 21 °C) et coupe le chauffage."
+      }
+    ];
+
+    // =========================================================================
+    // 4. MOTEUR PHYSIQUE & THERMODYNAMIQUE PAC AIR-AIR DX TEMPS RÉEL
+    // =========================================================================
+    function addLog(level, message) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('fr-FR');
+      state.logs.unshift({ time: timeStr, level, message });
+      if (state.logs.length > 50) state.logs.pop();
+      renderLogs();
+    }
+
+    function computeSimulationStep(dtSeconds = 1.5) {
+      // 1. Détermination du cycle effectif (Froid vs Chaud)
+      if (state.thermalModeSelect === 'AUTO') {
+        const targetCycle = state.extTemp >= state.autoSwitchTemp ? 'COOL' : 'HEAT';
+        if (targetCycle !== state.effectiveCycle) {
+          state.effectiveCycle = targetCycle;
+          addLog('INFO', `Bascule automatique cycle PAC Air-Air -> ${targetCycle === 'COOL' ? 'FROID DX (T° ext ≥ seuil)' : 'CHAUD PAC (T° ext < seuil)'}`);
+        }
+      } else {
+        state.effectiveCycle = state.thermalModeSelect;
+      }
+
+      // 2. Facteur de charge bâtiment selon mode d'exploitation
+      const modeFactors = {
+        CONFORT: { loadFactor: 1.0, offsetCool: 0.0, offsetHeat: 0.0, flowFactor: 1.0 },
+        NUIT: { loadFactor: 0.45, offsetCool: +3.0, offsetHeat: -4.0, flowFactor: 0.65 },
+        WEEKEND: { loadFactor: 0.25, offsetCool: +4.5, offsetHeat: -6.0, flowFactor: 0.50 },
+        DEROGATION: { loadFactor: 1.20, offsetCool: -1.5, offsetHeat: +2.0, flowFactor: 1.10 }
+      };
+      const mCfg = modeFactors[state.buildingMode];
+
+      const activeAmbientSetpoint = state.effectiveCycle === 'COOL'
+        ? state.coolSetpoint + mCfg.offsetCool
+        : state.heatSetpoint + mCfg.offsetHeat;
+
+      // 3. Gestion des sécurités et défauts injectés
+      state.safeties = {
+        hpSwitch: state.activeFault !== 'HP_TRIP',
+        bpSwitch: true,
+        airflowSwitch: state.activeFault !== 'AIRFLOW_LOSS',
+        antifreeze: state.activeFault !== 'ANTIFREEZE',
+        compThermal: true,
+        gasDetector: state.activeFault !== 'GAS_LEAK'
+      };
+
+      const isCriticalFault = ['HP_TRIP', 'AIRFLOW_LOSS', 'ANTIFREEZE', 'GAS_LEAK'].includes(state.activeFault);
+      if (isCriticalFault) {
+        state.safetyLatched = true;
+      }
+
+      const noise = (amp = 0.15) => (Math.random() - 0.5) * 2 * amp;
+
+      // Débit d'air unité intérieure DX
+      if (state.activeFault === 'AIRFLOW_LOSS') {
+        state.airFlow = 0;
+      } else {
+        state.airFlow = Math.round(4800 * mCfg.flowFactor + noise(35));
+      }
+
+      // Température reprise ambiance
+      state.airReturnTemp = +((activeAmbientSetpoint + (state.effectiveCycle === 'COOL' ? +0.5 : -0.4)) + noise(0.1)).toFixed(1);
+
+      // 4. Si groupe verrouillé en arrêt sécurité
+      if (state.safetyLatched) {
+        state.compSpeed = 0;
+        state.eevOpening = 0;
+        state.thermalPowerKw = 0;
+        state.elecPowerKw = state.activeFault === 'AIRFLOW_LOSS' ? 0.05 : 0.45; // Ventilateur intérieur seul
+        state.cop = 0;
+        state.airSupplyTemp = state.airReturnTemp;
+        state.airDeltaT = 0.0;
+
+        state.hpPressure = state.activeFault === 'HP_TRIP' ? 38.6 : +(15.2 + noise(0.2)).toFixed(1);
+        state.bpPressure = +(14.8 + noise(0.2)).toFixed(1);
+        state.condTemp = +(24.0 + noise(0.2)).toFixed(1);
+        state.evapTemp = +(23.5 + noise(0.2)).toFixed(1);
+        state.superheat = 0.5;
+        state.subcooling = 0.5;
+        return;
+      }
+
+      // 5. Fonctionnement normal PAC Air-Air DX
+      const targetDeltaT = (state.effectiveCycle === 'COOL' ? 10.5 : 14.0) * Math.pow(mCfg.loadFactor, 0.45);
+      state.airSupplyTemp = +(state.effectiveCycle === 'COOL'
+        ? state.airReturnTemp - targetDeltaT + noise(0.1)
+        : state.airReturnTemp + targetDeltaT + noise(0.1)).toFixed(1);
+      state.airDeltaT = +(Math.abs(state.airReturnTemp - state.airSupplyTemp)).toFixed(1);
+
+      // Puissance thermique totale sur l'air : P(kW) = 0.34 * Qv(m3/h) * ΔT / 1000 * facteur_latent
+      const latentFactor = state.effectiveCycle === 'COOL' ? 1.24 : 1.0;
+      const calcPowerKw = (0.34 * state.airFlow * state.airDeltaT * latentFactor) / 1000;
+      state.thermalPowerKw = +(Math.max(4.5, Math.min(35.0, calcPowerKw + noise(0.25)))).toFixed(1);
+
+      const nominalCap = 28.0; // kW nominal PAC Air-Air DX
+      state.compSpeed = Math.round(Math.max(25, Math.min(100, (state.thermalPowerKw / nominalCap) * 100)));
+
+      // Grandeurs thermodynamiques R32 sur batterie DX
+      if (state.effectiveCycle === 'COOL') {
+        state.evapTemp = +(state.airSupplyTemp - 9.6 + noise(0.15)).toFixed(1);
+        state.condTemp = +(state.extTemp + 13.8 + noise(0.2)).toFixed(1);
+      } else {
+        state.condTemp = +(state.airSupplyTemp + 8.2 + noise(0.15)).toFixed(1);
+        state.evapTemp = +(state.extTemp - 6.8 + noise(0.2)).toFixed(1);
+      }
+
+      const tempToR32Bar = (t) => +(7.95 + 0.31 * t + 0.0042 * t * t).toFixed(1);
+      state.hpPressure = tempToR32Bar(state.condTemp);
+      state.bpPressure = Math.max(4.5, tempToR32Bar(state.evapTemp));
+
+      if (state.hpPressure >= state.hpMaxThreshold) {
+        injectFault('HP_TRIP');
+        return;
+      }
+
+      state.superheat = +(6.1 + noise(0.18)).toFixed(1);
+      state.subcooling = +(4.9 + noise(0.15)).toFixed(1);
+      state.eevOpening = Math.round(Math.max(25, Math.min(98, state.compSpeed * 0.82)));
+
+      const lift = Math.max(18, state.condTemp - state.evapTemp);
+      const baseEfficiency = state.effectiveCycle === 'COOL' ? 156 / lift : (166 / lift) + 0.35;
+      state.cop = +(Math.max(1.85, Math.min(5.35, baseEfficiency + noise(0.04)))).toFixed(2);
+
+      state.elecPowerKw = +(state.thermalPowerKw / state.cop).toFixed(1);
+      state.cumulativeKwh = +(state.cumulativeKwh + (state.elecPowerKw * dtSeconds) / 3600).toFixed(2);
+      state.copHistorySum += parseFloat(state.cop);
+      state.copSamplesCount += 1;
+    }
+
+    // =========================================================================
+    // 5. MISE À JOUR DE L'INTERFACE & DU SYNOPTIQUE SVG PAC AIR-AIR DX
+    // =========================================================================
+    function updateUI() {
+      const isCool = state.effectiveCycle === 'COOL';
+      const isFault = state.safetyLatched;
+
+      document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('fr-FR');
+
+      const statusBadge = document.getElementById('globalStatusBadge');
+      if (isFault) {
+        statusBadge.className = "inline-flex items-center gap-1.5 font-semibold text-red-400";
+        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span> DÉFAUT CRITIQUE (VERROUILLÉ)`;
+      } else {
+        statusBadge.className = "inline-flex items-center gap-1.5 font-semibold text-emerald-400";
+        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> EN SERVICE NOMINAL`;
+      }
+
+      const regimeLabel = document.getElementById('activeRegimeLabel');
+      if (isCool) {
+        regimeLabel.textContent = `CYCLE FROID DX (EER ${state.cop})`;
+        regimeLabel.className = "hidden sm:inline font-mono text-cyan-400";
+      } else {
+        regimeLabel.textContent = `CYCLE CHAUD PAC (COP ${state.cop})`;
+        regimeLabel.className = "hidden sm:inline font-mono text-orange-400";
+      }
+
+      const activeSet = isCool ? state.coolSetpoint : state.heatSetpoint;
+      const haSet = document.getElementById('headerAirSetpoint');
+      haSet.textContent = `${activeSet.toFixed(1)} °C`;
+      haSet.className = isCool ? "text-cyan-400" : "text-orange-400";
+      document.getElementById('headerAirTemps').textContent = `${state.airSupplyTemp.toFixed(1)} / ${state.airReturnTemp.toFixed(1)} °C`;
+      document.getElementById('headerDeltaT').textContent = `${state.airDeltaT.toFixed(1)} K`;
+      document.getElementById('headerCop').textContent = `${state.cop}`;
+
+      // Bandeau d'alerte critique
+      const banner = document.getElementById('criticalBanner');
+      if (isFault) {
+        banner.classList.remove('hidden');
+        const faultLabels = {
+          HP_TRIP: "Déclenchement Pressostat Haute Pression (> 38.0 bar) — Compresseur arrêté par sécurité matérielle.",
+          AIRFLOW_LOSS: "Défaut Ventilateur Unité Intérieure DX (Débit d'air nul) — Protection batterie DX activée.",
+          ANTIFREEZE: "Alarme Antigel Batterie DX Intérieure (< +2.0 °C) — Arrêt immédiat production froid.",
+          GAS_LEAK: "Détection Fuite Fluide Frigorigène R32 — Mise en sécurité du circuit frigorifique."
+        };
+        document.getElementById('criticalBannerText').textContent = faultLabels[state.activeFault] || "Arrêt sécurité actif.";
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // -----------------------------------------------------------------------
+      // MISE À JOUR DU SYNOPTIQUE SVG
+      // -----------------------------------------------------------------------
+      const pipeDischarge = document.getElementById('pipeDischarge');
+      const pipe4WayToAir = document.getElementById('pipe4WayToAir');
+      const pipeAirToEev = document.getElementById('pipeAirToEev');
+      const pipeEevToDx = document.getElementById('pipeEevToDx');
+      const pipeDxTo4Way = document.getElementById('pipeDxTo4Way');
+      const pipe4WayToSuction = document.getElementById('pipe4WayToSuction');
+
+      const speedSec = isFault ? 0 : Math.max(0.45, 2.2 - (state.compSpeed / 100) * 1.5);
+      document.documentElement.style.setProperty('--flow-speed', `${speedSec.toFixed(2)}s`);
+
+      const allFrigoPipes = [pipeDischarge, pipe4WayToAir, pipeAirToEev, pipeEevToDx, pipeDxTo4Way, pipe4WayToSuction];
+
+      if (isFault) {
+        allFrigoPipes.forEach(p => {
+          p.classList.remove('pipe-flow-fwd', 'pipe-flow-rev');
+          p.classList.add('pipe-stopped');
+        });
+      } else {
+        allFrigoPipes.forEach(p => p.classList.remove('pipe-stopped'));
+        pipeDischarge.className.baseVal = 'pipe-flow-fwd';
+        pipe4WayToSuction.className.baseVal = 'pipe-flow-fwd';
+
+        if (isCool) {
+          pipe4WayToAir.setAttribute('stroke', '#ef4444');
+          pipe4WayToAir.className.baseVal = 'pipe-flow-fwd';
+
+          pipeAirToEev.setAttribute('stroke', '#f59e0b');
+          pipeAirToEev.className.baseVal = 'pipe-flow-fwd';
+
+          pipeEevToDx.setAttribute('stroke', '#06b6d4');
+          pipeEevToDx.className.baseVal = 'pipe-flow-fwd';
+
+          pipeDxTo4Way.setAttribute('stroke', '#3b82f6');
+          pipeDxTo4Way.className.baseVal = 'pipe-flow-fwd';
+        } else {
+          pipeDxTo4Way.setAttribute('stroke', '#ef4444');
+          pipeDxTo4Way.className.baseVal = 'pipe-flow-rev';
+
+          pipeEevToDx.setAttribute('stroke', '#f59e0b');
+          pipeEevToDx.className.baseVal = 'pipe-flow-rev';
+
+          pipeAirToEev.setAttribute('stroke', '#06b6d4');
+          pipeAirToEev.className.baseVal = 'pipe-flow-rev';
+
+          pipe4WayToAir.setAttribute('stroke', '#3b82f6');
+          pipe4WayToAir.className.baseVal = 'pipe-flow-rev';
+        }
+      }
+
+      // Vanne 4 voies
+      const vSlider = document.getElementById('valve4WaySlider');
+      const vCoilLed = document.getElementById('valve4WayCoilLed');
+      const vCoilText = document.getElementById('valve4WayCoilText');
+      const vStateText = document.getElementById('svg4WayState');
+      if (isCool) {
+        vSlider.style.transform = 'translateX(0px)';
+        vCoilLed.setAttribute('fill', '#475569');
+        vCoilText.textContent = '0V (Repos)';
+        vCoilText.setAttribute('fill', '#94a3b8');
+        vStateText.textContent = 'TIROIR: FROID';
+        vStateText.setAttribute('fill', '#38bdf8');
+      } else {
+        vSlider.style.transform = 'translateX(-30px)';
+        vCoilLed.setAttribute('fill', '#f97316');
+        vCoilText.textContent = '230V (Excitée)';
+        vCoilText.setAttribute('fill', '#fb923c');
+        vStateText.textContent = 'TIROIR: CHAUD';
+        vStateText.setAttribute('fill', '#fb923c');
+      }
+
+      // Échangeurs couleurs et rôles
+      const airCoilRect = document.getElementById('airCoilRect');
+      const svgAirCoilRole = document.getElementById('svgAirCoilRole');
+      const airHeatLabel = document.getElementById('airHeatLabel');
+      const dxCoilRect = document.getElementById('dxCoilRect');
+      const svgDxCoilRole = document.getElementById('svgDxCoilRole');
+      const condensatePan = document.getElementById('condensatePan');
+      const indoorAirArrows = document.getElementById('indoorAirArrows');
+
+      if (isCool) {
+        airCoilRect.setAttribute('fill', 'url(#airCoilGradCool)');
+        svgAirCoilRole.textContent = 'CONDENSEUR AIR';
+        svgAirCoilRole.setAttribute('fill', '#f97316');
+        airHeatLabel.textContent = 'REJET CHALEUR ↑';
+        airHeatLabel.setAttribute('fill', '#f97316');
+
+        dxCoilRect.setAttribute('fill', 'url(#dxCoilGradCool)');
+        svgDxCoilRole.textContent = 'ÉVAPORATEUR DX';
+        svgDxCoilRole.setAttribute('fill', '#06b6d4');
+        condensatePan.setAttribute('opacity', '1');
+        indoorAirArrows.setAttribute('stroke', '#06b6d4');
+      } else {
+        airCoilRect.setAttribute('fill', 'url(#airCoilGradHeat)');
+        svgAirCoilRole.textContent = 'ÉVAPORATEUR AIR';
+        svgAirCoilRole.setAttribute('fill', '#38bdf8');
+        airHeatLabel.textContent = 'CAPTATION AIR ↓';
+        airHeatLabel.setAttribute('fill', '#38bdf8');
+
+        dxCoilRect.setAttribute('fill', 'url(#dxCoilGradHeat)');
+        svgDxCoilRole.textContent = 'CONDENSEUR DX';
+        svgDxCoilRole.setAttribute('fill', '#f97316');
+        condensatePan.setAttribute('opacity', '0.25');
+        indoorAirArrows.setAttribute('stroke', '#f97316');
+      }
+
+      // LED compresseur & ventilateurs extérieurs
+      const compStatusLed = document.getElementById('compStatusLed');
+      const fan1 = document.getElementById('fan1Blades');
+      const fan2 = document.getElementById('fan2Blades');
+      if (isFault || state.compSpeed === 0) {
+        if (compStatusLed) compStatusLed.setAttribute('fill', '#ef4444');
+        fan1.classList.add('rotor-stop');
+        fan2.classList.add('rotor-stop');
+      } else {
+        if (compStatusLed) compStatusLed.setAttribute('fill', '#10b981');
+        fan1.classList.remove('rotor-stop');
+        fan2.classList.remove('rotor-stop');
+        const rSpeed = Math.max(0.3, 1.8 - (state.compSpeed / 100) * 1.4);
+        document.documentElement.style.setProperty('--rotor-speed', `${rSpeed.toFixed(2)}s`);
+      }
+
+      // Valeurs numériques sur le SVG
+      const hz = Math.round(state.compSpeed * 0.8);
+      const suctionTemp = (parseFloat(state.evapTemp) + parseFloat(state.superheat)).toFixed(1);
+      document.getElementById('svgCompSpeed').textContent = isFault ? 'ARRÊT SÉCU' : `${state.compSpeed} % (${hz} Hz)`;
+      document.getElementById('svgEevOpen').textContent = `OUV: ${state.eevOpening} %`;
+      document.getElementById('svgHpVal').textContent = `${state.hpPressure} bar / ${state.condTemp}°C`;
+      document.getElementById('svgBpVal').textContent = `${state.bpPressure} bar / ${state.evapTemp}°C`;
+      document.getElementById('svgSuctionTemp').textContent = `T° Asp: ${suctionTemp > 0 ? '+' : ''}${suctionTemp}°C`;
+      document.getElementById('svgSuperheat').textContent = `Surchauffe: ${state.superheat} K`;
+      document.getElementById('svgSubcool').textContent = `Sous-refr.: ${state.subcooling} K`;
+
+      // Animation et état visuel du ventilateur intérieur DX
+      const indoorFanImpeller = document.getElementById('indoorFanImpeller');
+      const indoorFanCircle = document.getElementById('indoorFanCircle');
+      const indoorFanHalo = document.getElementById('indoorFanHalo');
+      const svgIndoorAirFlow = document.getElementById('svgIndoorAirFlow');
+      const isIndoorFanRunning = state.airFlow > 0 && state.activeFault !== 'AIRFLOW_LOSS';
+
+      if (isIndoorFanRunning) {
+        indoorFanImpeller.classList.remove('rotor-stop');
+        const fSpeed = Math.max(0.35, 2.2 - (state.airFlow / 5500) * 1.4);
+        document.documentElement.style.setProperty('--pump-speed', `${fSpeed.toFixed(2)}s`);
+        const activeColor = isCool ? '#06b6d4' : '#f97316';
+        indoorFanCircle.setAttribute('stroke', activeColor);
+        indoorFanHalo.setAttribute('stroke', activeColor);
+        indoorFanHalo.setAttribute('opacity', '0.65');
+        indoorFanImpeller.querySelectorAll('line').forEach(l => l.setAttribute('stroke', isCool ? '#38bdf8' : '#fb923c'));
+        svgIndoorAirFlow.textContent = `${state.airFlow.toLocaleString('fr-FR')} m³/h`;
+        svgIndoorAirFlow.setAttribute('fill', '#10b981');
+      } else {
+        indoorFanImpeller.classList.add('rotor-stop');
+        indoorFanCircle.setAttribute('stroke', '#ef4444');
+        indoorFanHalo.setAttribute('stroke', '#ef4444');
+        indoorFanHalo.setAttribute('opacity', '0.9');
+        indoorFanImpeller.querySelectorAll('line').forEach(l => l.setAttribute('stroke', '#ef4444'));
+        svgIndoorAirFlow.textContent = 'ARRÊT / DÉFAUT';
+        svgIndoorAirFlow.setAttribute('fill', '#ef4444');
+      }
+
+      const supTxt = document.getElementById('svgAirSupplyTemp');
+      supTxt.textContent = `${state.airSupplyTemp.toFixed(1)} °C (ΔT ${state.airDeltaT}K)`;
+      supTxt.setAttribute('fill', isCool ? '#06b6d4' : '#f97316');
+
+      document.getElementById('svgAirReturnTemp').textContent = `${state.airReturnTemp.toFixed(1)} °C (Cons: ${activeSet.toFixed(1)})`;
+
+      // Cartes KPI sous le synoptique
+      document.getElementById('kpiHp').textContent = `${state.hpPressure} bar / ${state.condTemp} °C`;
+      document.getElementById('kpiBp').textContent = `${state.bpPressure} bar / ${state.evapTemp} °C`;
+      document.getElementById('kpiShSc').textContent = `${state.superheat} K / ${state.subcooling} K`;
+      document.getElementById('kpiComp').textContent = isFault ? 'ARRÊT SÉCURITÉ' : `${state.compSpeed} % • ${hz} Hz`;
+      document.getElementById('kpiAirFlow').textContent = `${state.airFlow.toLocaleString('fr-FR')} m³/h • ${state.airDeltaT} K`;
+      document.getElementById('kpiCopCard').textContent = `${state.cop} (${state.thermalPowerKw} kW)`;
+
+      renderSelectedOrganPanel();
+      renderSafetiesGrid();
+      updateEnergyTabKPIs();
+    }
+
+    // =========================================================================
+    // 6. RENDU PANNEAU D'INSPECTION DES 5 ORGANES DX
+    // =========================================================================
+    function selectOrgan(organKey) {
+      state.selectedOrgan = organKey;
+
+      document.querySelectorAll('.svg-organ').forEach(el => el.classList.remove('selected-organ'));
+      const targetSvg = document.getElementById(`organ_${organKey}`);
+      if (targetSvg) targetSvg.classList.add('selected-organ');
+
+      document.querySelectorAll('.organ-pill').forEach(btn => {
+        if (btn.dataset.organ === organKey) {
+          btn.className = "organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-cyan-300 border border-cyan-500/40";
+        } else {
+          btn.className = "organ-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0b0f17] text-slate-400 border border-slate-800 hover:text-slate-200";
+        }
+      });
+
+      renderSelectedOrganPanel();
+    }
+
+    function renderSelectedOrganPanel() {
+      const key = state.selectedOrgan;
+      const meta = organsMetadata[key] || organsMetadata.compressor;
+      const isCool = state.effectiveCycle === 'COOL';
+      const isFault = state.safetyLatched;
+
+      document.getElementById('organPanelTitle').textContent = meta.title;
+      document.getElementById('organPanelDesc').textContent = meta.desc;
+      document.getElementById('organMaintenanceTip').textContent = meta.tip;
+
+      const badge = document.getElementById('organPanelBadge');
+      if (isFault) {
+        badge.textContent = "ARRÊT SÉCU";
+        badge.className = "font-mono text-xs px-2.5 py-1 rounded-lg bg-red-500/20 text-red-400 border border-red-500/40 font-semibold";
+      } else {
+        badge.textContent = "NOMINAL";
+        badge.className = "font-mono text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold";
+      }
+
+      let contextText = "";
+      let metrics = [];
+
+      switch (key) {
+        case 'compressor':
+          contextText = isFault
+            ? "Compresseur à l'arrêt suite au déclenchement de la chaîne de sécurité."
+            : `Compression R32 de ${state.bpPressure} bar vers ${state.hpPressure} bar à ${state.compSpeed}% de charge.`;
+          metrics = [
+            { label: "Fréquence Inverter", val: `${Math.round(state.compSpeed * 0.8)} Hz (${state.compSpeed} %)` },
+            { label: "Pression Refoulement HP", val: `${state.hpPressure} bar` },
+            { label: "Pression Aspiration BP", val: `${state.bpPressure} bar` },
+            { label: "Puissance Électrique", val: `${state.elecPowerKw} kWe` }
+          ];
+          break;
+        case 'four_way':
+          contextText = isCool
+            ? "Bobine désexcitée : gaz chaud dirigé vers l'échangeur extérieur (Mode Froid)."
+            : "Bobine alimentée (230V AC) : gaz chaud inversé vers l'unité intérieure DX (Mode PAC).";
+          metrics = [
+            { label: "Position active", val: isCool ? "Voie Froid (Climatisation)" : "Voie Chaud (Pompe à Chaleur)" },
+            { label: "ΔP différentiel moteur", val: `${(state.hpPressure - state.bpPressure).toFixed(1)} bar` },
+            { label: "État bobine pilote", val: isCool ? "0 V (Repos)" : "230 V (Excitée)" }
+          ];
+          break;
+        case 'air_coil':
+          contextText = isCool
+            ? `Fonction Condenseur : rejet de ${(parseFloat(state.thermalPowerKw) + parseFloat(state.elecPowerKw)).toFixed(1)} kW sur l'air extérieur à ${state.extTemp}°C.`
+            : `Fonction Évaporateur : captation thermique sur l'air extérieur à ${state.extTemp}°C.`;
+          metrics = [
+            { label: "Rôle thermodynamique", val: isCool ? "Condenseur Air" : "Évaporateur Air" },
+            { label: "Température Air Extérieur", val: `${state.extTemp.toFixed(1)} °C` },
+            { label: "Température Fluide", val: isCool ? `${state.condTemp} °C` : `${state.evapTemp} °C` },
+            { label: "Ventilateurs Extérieurs EC", val: isFault ? "0 % (Arrêt)" : `${Math.min(100, state.compSpeed + 8)} %` }
+          ];
+          break;
+        case 'eev':
+          contextText = `Détente bi-flux de ${state.hpPressure} bar vers ${state.bpPressure} bar avec régulation PID de la surchauffe.`;
+          metrics = [
+            { label: "Ouverture Vanne Pas-à-Pas", val: `${state.eevOpening} %` },
+            { label: "Surchauffe mesurée", val: `${state.superheat} K (Consigne 6.0 K)` },
+            { label: "Sous-refroidissement entrée", val: `${state.subcooling} K` }
+          ];
+          break;
+        case 'dx_coil':
+          contextText = isCool
+            ? `Évaporateur DX : refroidissement & déshumidification de l'air de ${state.airReturnTemp}°C à ${state.airSupplyTemp}°C.`
+            : `Condenseur DX : réchauffage direct de l'air de ${state.airReturnTemp}°C à ${state.airSupplyTemp}°C.`;
+          metrics = [
+            { label: "Rôle thermodynamique", val: isCool ? "Évaporateur DX" : "Condenseur DX" },
+            { label: "T° Reprise / Soufflage Air", val: `${state.airReturnTemp}°C / ${state.airSupplyTemp}°C` },
+            { label: "Débit Air Ventilateur Int.", val: `${state.airFlow.toLocaleString('fr-FR')} m³/h` },
+            { label: "Puissance échangée", val: `${state.thermalPowerKw} kW` }
+          ];
+          break;
+      }
+
+      document.getElementById('organCycleContext').textContent = contextText;
+
+      const listEl = document.getElementById('organMetricsList');
+      listEl.innerHTML = metrics.map(m => `
+        <div class="flex items-center justify-between bg-[#0b0f17] px-3 py-2 rounded-lg border border-slate-800/80 text-xs">
+          <span class="text-slate-400">${m.label}</span>
+          <span class="font-mono font-semibold text-slate-100">${m.val}</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 7. GESTION DES SÉCURITÉS, INJECTION DE PANNES & JOURNAL PAC AIR-AIR
+    // =========================================================================
+    function renderSafetiesGrid() {
+      const items = [
+        { key: 'hpSwitch', name: "Pressostat Haute Pression", detail: `Seuil ${state.hpMaxThreshold} bar`, ok: state.safeties.hpSwitch },
+        { key: 'bpSwitch', name: "Pressostat Basse Pression", detail: `Seuil ${state.bpMinThreshold} bar`, ok: state.safeties.bpSwitch },
+        { key: 'airflowSwitch', name: "Ventilation Intérieure DX", detail: `Débit ${state.airFlow.toLocaleString('fr-FR')} m³/h`, ok: state.safeties.airflowSwitch },
+        { key: 'antifreeze', name: "Sécurité Antigel Batterie DX", detail: "Seuil +2.0 °C", ok: state.safeties.antifreeze },
+        { key: 'compThermal', name: "Protection Inverter / Klixon", detail: "I max / T° refoul.", ok: state.safeties.compThermal },
+        { key: 'gasDetector', name: "Détecteur Fuite R32", detail: "Seuil 10% LIE", ok: state.safeties.gasDetector }
+      ];
+
+      const grid = document.getElementById('safetyGrid');
+      grid.innerHTML = items.map(item => `
+        <div class="p-2.5 rounded-xl border ${item.ok ? 'bg-[#0b0f17] border-slate-800' : 'bg-red-950/50 border-red-500/60'} flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold ${item.ok ? 'text-slate-200' : 'text-red-300'}">${item.name}</div>
+            <div class="text-[10px] font-mono text-slate-400">${item.detail}</div>
+          </div>
+          <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded ${item.ok ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-red-500 text-white'}">
+            ${item.ok ? 'OK' : 'DÉFAUT'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function injectFault(faultCode) {
+      state.activeFault = faultCode;
+      const messages = {
+        HP_TRIP: "ALARME CRITIQUE : Déclenchement Pressostat Haute Pression (> 38.0 bar) !",
+        AIRFLOW_LOSS: "ALARME CRITIQUE : Défaut ventilateur unité intérieure DX (débit d'air nul) !",
+        ANTIFREEZE: "ALARME CRITIQUE : Déclenchement sécurité antigel batterie DX intérieure !",
+        GAS_LEAK: "ALARME CRITIQUE : Détection fuite fluide R32 sur circuit frigorifique !"
+      };
+      addLog('ALARM', messages[faultCode]);
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function resetFaultCondition() {
+      if (!state.activeFault) return;
+      state.activeFault = null;
+      addLog('INFO', "Condition physique rétablie sur la PAC Air-Air DX (prêt pour acquittement).");
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function acknowledgeAndResetAlarms() {
+      if (state.activeFault) {
+        addLog('WARN', "Réarmement refusé : la cause du défaut matériel est toujours active !");
+        return;
+      }
+      state.activeFault = null;
+      state.safetyLatched = false;
+      addLog('OK', "Acquittement opérateur & réarmement chaîne de sécurité effectués. Redémarrage PAC Air-Air.");
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function resetFaultCondition() {
+      if (!state.activeFault) return;
+      state.activeFault = null;
+      addLog('INFO', "Condition physique rétablie sur la CTA / Rooftop (prêt pour acquittement).");
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function acknowledgeAndResetAlarms() {
+      if (state.activeFault && state.activeFault !== 'FILTER_CLOG') {
+        addLog('WARN', "Réarmement refusé : la cause du défaut matériel est toujours active !");
+        return;
+      }
+      state.activeFault = null;
+      state.safetyLatched = false;
+      addLog('OK', "Acquittement opérateur & réarmement chaîne de sécurité effectués. Redémarrage Rooftop.");
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('eventLogList');
+      const alarmCount = state.logs.filter(l => l.level === 'ALARM').length;
+      document.getElementById('alarmCounterBadge').textContent = `${alarmCount} alarme(s)`;
+
+      const badgeStyles = {
+        INFO: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+        OK: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        WARN: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        ALARM: 'bg-red-500/20 text-red-300 border-red-500/40'
+      };
+
+      container.innerHTML = state.logs.map(log => `
+        <div class="p-2 rounded-lg bg-[#0b0f17] border border-slate-800/90 flex items-start gap-2">
+          <span class="text-slate-500 shrink-0">${log.time}</span>
+          <span class="px-1.5 py-0.2 rounded border text-[10px] font-bold shrink-0 ${badgeStyles[log.level]}">${log.level}</span>
+          <span class="text-slate-300 leading-snug">${log.message}</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 8. GRAPHIQUES CHART.JS & ANALYSE ÉNERGÉTIQUE
+    // =========================================================================
+    let powerChartInstance = null;
+    let tempChartInstance = null;
+
+    function initCharts() {
+      const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: '#cbd5e1', font: { family: 'JetBrains Mono', size: 11 } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 },
+            grid: { color: 'rgba(30, 41, 59, 0.5)' }
+          },
+          y: {
+            ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } },
+            grid: { color: 'rgba(30, 41, 59, 0.5)' }
+          }
+        }
+      };
+
+      const ctxPower = document.getElementById('powerChart').getContext('2d');
+      powerChartInstance = new Chart(ctxPower, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: 'Puissance Thermique/Frigo (kW)',
+              data: [],
+              borderColor: '#06b6d4',
+              backgroundColor: 'rgba(6, 182, 212, 0.12)',
+              fill: true,
+              tension: 0.3,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Puissance Électrique (kWe)',
+              data: [],
+              borderColor: '#f59e0b',
+              backgroundColor: 'transparent',
+              tension: 0.3,
+              yAxisID: 'y'
+            },
+            {
+              label: 'EER / COP',
+              data: [],
+              borderColor: '#10b981',
+              borderDash: [5, 5],
+              tension: 0.3,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          ...commonOptions,
+          scales: {
+            ...commonOptions.scales,
+            y1: {
+              position: 'right',
+              min: 0,
+              max: 6,
+              ticks: { color: '#10b981', font: { family: 'JetBrains Mono', size: 10 } },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+
+      const ctxTemp = document.getElementById('tempChart').getContext('2d');
+      tempChartInstance = new Chart(ctxTemp, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'T° Extérieure (°C)', data: [], borderColor: '#94a3b8', borderDash: [4, 4], tension: 0.25 },
+            { label: 'T° Air Soufflé (°C)', data: [], borderColor: '#06b6d4', tension: 0.25 },
+            { label: 'T° Air Reprise (°C)', data: [], borderColor: '#3b82f6', tension: 0.25 },
+            { label: 'T° Condensation (°C)', data: [], borderColor: '#ef4444', tension: 0.25 },
+            { label: 'T° Évaporation (°C)', data: [], borderColor: '#a855f7', tension: 0.25 }
+          ]
+        },
+        options: commonOptions
+      });
+    }
+
+    function pushChartData() {
+      if (!powerChartInstance || !tempChartInstance) return;
+      const label = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const maxPoints = 24;
+
+      powerChartInstance.data.labels.push(label);
+      powerChartInstance.data.datasets[0].data.push(state.thermalPowerKw);
+      powerChartInstance.data.datasets[1].data.push(state.elecPowerKw);
+      powerChartInstance.data.datasets[2].data.push(state.cop);
+
+      if (powerChartInstance.data.labels.length > maxPoints) {
+        powerChartInstance.data.labels.shift();
+        powerChartInstance.data.datasets.forEach(ds => ds.data.shift());
+      }
+      powerChartInstance.update('none');
+
+      tempChartInstance.data.labels.push(label);
+      tempChartInstance.data.datasets[0].data.push(state.extTemp);
+      tempChartInstance.data.datasets[1].data.push(state.airSupplyTemp);
+      tempChartInstance.data.datasets[2].data.push(state.airReturnTemp);
+      tempChartInstance.data.datasets[3].data.push(state.condTemp);
+      tempChartInstance.data.datasets[4].data.push(state.evapTemp);
+
+      if (tempChartInstance.data.labels.length > maxPoints) {
+        tempChartInstance.data.labels.shift();
+        tempChartInstance.data.datasets.forEach(ds => ds.data.shift());
+      }
+      tempChartInstance.update('none');
+    }
+
+    function updateEnergyTabKPIs() {
+      const isCool = state.effectiveCycle === 'COOL';
+      document.getElementById('energyThermalKw').textContent = `${state.thermalPowerKw} kW`;
+      document.getElementById('energyThermalKw').className = `font-mono text-2xl font-bold ${isCool ? 'text-cyan-400' : 'text-orange-400'}`;
+
+      const tag = document.getElementById('energyThermalTag');
+      tag.textContent = isCool ? 'FROID DX' : 'CHAUD PAC';
+      tag.className = `text-[11px] font-mono px-2 py-0.5 rounded ${isCool ? 'bg-cyan-500/15 text-cyan-300' : 'bg-orange-500/15 text-orange-300'}`;
+
+      document.getElementById('energyElecKw').textContent = `${state.elecPowerKw} kWe`;
+      document.getElementById('energyCopInst').textContent = `${state.cop}`;
+      const avgCop = (state.copHistorySum / state.copSamplesCount).toFixed(2);
+      document.getElementById('energyCopAvg').textContent = `Moy: ${avgCop}`;
+      document.getElementById('energyKwhTotal').textContent = `${state.cumulativeKwh.toFixed(1)} kWh`;
+
+      const costHour = (state.elecPowerKw * state.kwhPrice).toFixed(2);
+      const costDay = Math.round(costHour * 24);
+      document.getElementById('energyCostHour').textContent = `${costHour} €/h`;
+      document.getElementById('energyCostDay').textContent = `~${costDay} €/j`;
+      document.getElementById('energyTariffLabel').textContent = `Base tarifaire : ${state.kwhPrice.toFixed(3)} €/kWh`;
+    }
+
+    function toggleSimulationPause() {
+      state.simPaused = !state.simPaused;
+      const btn = document.getElementById('btnToggleSim');
+      btn.textContent = state.simPaused ? '▶ Reprendre Acquisition' : '⏸ Pause Acquisition';
+    }
+
+    function resetChartsHistory() {
+      if (!powerChartInstance || !tempChartInstance) return;
+      powerChartInstance.data.labels = [];
+      powerChartInstance.data.datasets.forEach(d => d.data = []);
+      powerChartInstance.update();
+
+      tempChartInstance.data.labels = [];
+      tempChartInstance.data.datasets.forEach(d => d.data = []);
+      tempChartInstance.update();
+    }
+
+    // =========================================================================
+    // 9. MODULE PÉDAGOGIQUE : 10 CAS PRATIQUES CVC / GTB
+    // =========================================================================
+    function renderTrainingModule() {
+      const listContainer = document.getElementById('caseListContainer');
+      const completedCount = Object.keys(state.completedCases).length;
+      const correctCount = Object.values(state.completedCases).filter(c => c.correct).length;
+
+      document.getElementById('trainingScorePill').textContent = `${correctCount}/10`;
+      document.getElementById('trainingScoreBig').textContent = `${correctCount} / 10`;
+      document.getElementById('trainingProgressText').textContent = `${completedCount * 10}% traité`;
+
+      listContainer.innerHTML = trainingCases.map((c, idx) => {
+        const isSelected = idx === state.selectedCaseIndex;
+        const result = state.completedCases[c.id];
+        let statusIcon = `<span class="w-2 h-2 rounded-full bg-slate-600"></span>`;
+        if (result) {
+          statusIcon = result.correct
+            ? `<span class="text-emerald-400 font-bold">✓</span>`
+            : `<span class="text-red-400 font-bold">✕</span>`;
+        }
+
+        return `
+          <button onclick="selectTrainingCase(${idx})" class="w-full text-left p-3 rounded-xl border transition flex items-start justify-between gap-2 ${isSelected ? 'bg-slate-800 border-cyan-500/50' : 'bg-[#0b0f17] border-slate-800/80 hover:border-slate-700'}">
+            <div>
+              <span class="text-[10px] font-mono uppercase text-cyan-400 block">${c.category}</span>
+              <span class="text-xs font-semibold ${isSelected ? 'text-white' : 'text-slate-300'}">${c.title}</span>
+            </div>
+            <div class="shrink-0 mt-1">${statusIcon}</div>
+          </button>
+        `;
+      }).join('');
+
+      const activeCase = trainingCases[state.selectedCaseIndex];
+      const existingAnswer = state.completedCases[activeCase.id];
+      const detailContainer = document.getElementById('caseDetailContainer');
+
+      const readingsRows = activeCase.readings.map(r => {
+        const badgeClass = r.status === 'alarm'
+          ? 'text-red-400 font-bold'
+          : (r.status === 'warn' ? 'text-amber-400 font-bold' : 'text-emerald-400');
+        return `
+          <tr class="border-b border-slate-800/80">
+            <td class="py-2 px-3 text-slate-300 font-medium">${r.param}</td>
+            <td class="py-2 px-3 font-mono ${badgeClass}">${r.measured}</td>
+            <td class="py-2 px-3 font-mono text-slate-400">${r.nominal}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const optionsHtml = activeCase.options.map((opt, oIdx) => {
+        let btnClass = "bg-[#0b0f17] border-slate-800 hover:border-cyan-500/50 text-slate-200";
+        if (existingAnswer) {
+          if (oIdx === activeCase.correctIndex) {
+            btnClass = "bg-emerald-950/60 border-emerald-500 text-emerald-200";
+          } else if (oIdx === existingAnswer.chosenIndex && !existingAnswer.correct) {
+            btnClass = "bg-red-950/60 border-red-500 text-red-200";
+          } else {
+            btnClass = "bg-[#0b0f17] border-slate-800/50 text-slate-500";
+          }
+        }
+
+        return `
+          <button onclick="submitCaseAnswer(${activeCase.id}, ${oIdx})" class="w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm font-medium transition flex items-center gap-3 ${btnClass}">
+            <span class="w-6 h-6 rounded-lg bg-slate-800 font-mono text-xs flex items-center justify-center shrink-0">${String.fromCharCode(65 + oIdx)}</span>
+            <span>${opt}</span>
+          </button>
+        `;
+      }).join('');
+
+      detailContainer.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <span class="text-xs font-mono text-cyan-400 uppercase font-bold">${activeCase.category}</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-0.5">${activeCase.title}</h3>
+          </div>
+          <button onclick="applyCaseToSynoptic(${state.selectedCaseIndex})" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-semibold text-cyan-300 transition">
+            ↗ Simuler contexte sur Synoptique
+          </button>
+        </div>
+
+        <div class="bg-[#0b0f17] border border-slate-800 rounded-xl p-3.5">
+          <span class="text-[11px] font-mono uppercase text-slate-400 font-bold">Mise en situation terrain :</span>
+          <p class="text-xs sm:text-sm text-slate-200 mt-1 leading-relaxed">${activeCase.context}</p>
+        </div>
+
+        <div>
+          <span class="text-[11px] font-mono uppercase text-slate-400 font-bold block mb-2">Relevés GTB & Paramètres Frigorifiques :</span>
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#0b0f17] text-slate-400 font-mono uppercase text-[11px]">
+                <tr>
+                  <th class="py-2 px-3">Point de mesure GTB</th>
+                  <th class="py-2 px-3">Valeur Relevée</th>
+                  <th class="py-2 px-3">Référence Nominale</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                ${readingsRows}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <p class="text-sm font-bold text-white">${activeCase.question}</p>
+          <div class="space-y-2">
+            ${optionsHtml}
+          </div>
+        </div>
+
+        ${existingAnswer ? `
+          <div class="p-4 rounded-xl border ${existingAnswer.correct ? 'bg-emerald-950/40 border-emerald-500/40' : 'bg-amber-950/40 border-amber-500/40'} space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider ${existingAnswer.correct ? 'text-emerald-400' : 'text-amber-400'}">
+              ${existingAnswer.correct ? '✓ Diagnostic validé — Analyse d\'ingénieur :' : '⚠ Diagnostic à revoir — Analyse technique :'}
+            </div>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${activeCase.explanation}</p>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function selectTrainingCase(index) {
+      state.selectedCaseIndex = index;
+      renderTrainingModule();
+    }
+
+    function submitCaseAnswer(caseId, optionIndex) {
+      const c = trainingCases.find(item => item.id === caseId);
+      if (!c) return;
+      state.completedCases[caseId] = {
+        correct: optionIndex === c.correctIndex,
+        chosenIndex: optionIndex
+      };
+      renderTrainingModule();
+    }
+
+    function applyCaseToSynoptic(index) {
+      const c = trainingCases[index];
+      if (!c || !c.simPreset) return;
+      state.extTemp = c.simPreset.extTemp;
+      document.getElementById('extTempSlider').value = state.extTemp;
+      document.getElementById('extTempDisplay').textContent = `${state.extTemp > 0 ? '+' : ''}${state.extTemp.toFixed(1)} °C`;
+      setThermalMode(c.simPreset.mode);
+
+      if (c.simPreset.fault) {
+        injectFault(c.simPreset.fault);
+      } else {
+        state.activeFault = null;
+        state.safetyLatched = false;
+      }
+      addLog('INFO', `Chargement contexte pédagogique : ${c.title}`);
+      switchTab('supervision');
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    // =========================================================================
+    // 10. CONTRÔLES UTILISATEUR, ONGLETS, PARAMÈTRES & EXPORT PDF
+    // =========================================================================
+    function setThermalMode(mode) {
+      state.thermalModeSelect = mode;
+      const btnCool = document.getElementById('btnModeCool');
+      const btnHeat = document.getElementById('btnModeHeat');
+      const btnAuto = document.getElementById('btnModeAuto');
+
+      const baseClass = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200";
+      btnCool.className = baseClass;
+      btnHeat.className = baseClass;
+      btnAuto.className = baseClass;
+
+      if (mode === 'COOL') {
+        btnCool.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40";
+      } else if (mode === 'HEAT') {
+        btnHeat.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-orange-500/20 text-orange-300 border border-orange-500/40";
+      } else {
+        btnAuto.className = "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-purple-500/20 text-purple-300 border border-purple-500/40";
+      }
+
+      addLog('INFO', `Sélection régime thermique GTB : ${mode}`);
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function setBuildingMode(mode) {
+      state.buildingMode = mode;
+      addLog('INFO', `Changement planning occupation bâtiment -> ${mode}`);
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function switchTab(tabName) {
+      const views = {
+        supervision: document.getElementById('viewSupervision'),
+        energy: document.getElementById('viewEnergy'),
+        training: document.getElementById('viewTraining')
+      };
+      const btns = {
+        supervision: document.getElementById('tabBtnSupervision'),
+        energy: document.getElementById('tabBtnEnergy'),
+        training: document.getElementById('tabBtnTraining')
+      };
+
+      Object.keys(views).forEach(k => {
+        if (k === tabName) {
+          views[k].classList.remove('hidden');
+          btns[k].className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-cyan-400 border border-slate-700/80 flex items-center gap-2 whitespace-nowrap transition";
+        } else {
+          views[k].classList.add('hidden');
+          btns[k].className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition";
+        }
+      });
+
+      if (tabName === 'training') {
+        renderTrainingModule();
+      }
+    }
+
+    function toggleSettingsModal(show) {
+      const modal = document.getElementById('settingsModal');
+      if (show) {
+        document.getElementById('cfgCoolSetpoint').value = state.coolSetpoint;
+        document.getElementById('cfgHeatSetpoint').value = state.heatSetpoint;
+        document.getElementById('cfgAutoThreshold').value = state.autoSwitchTemp;
+        document.getElementById('cfgFreshAirRatio').value = state.freshAirRatio;
+        document.getElementById('cfgHpMax').value = state.hpMaxThreshold;
+        document.getElementById('cfgKwhPrice').value = state.kwhPrice;
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function saveSettings() {
+      state.coolSetpoint = parseFloat(document.getElementById('cfgCoolSetpoint').value) || 24.0;
+      state.heatSetpoint = parseFloat(document.getElementById('cfgHeatSetpoint').value) || 21.0;
+      state.autoSwitchTemp = parseFloat(document.getElementById('cfgAutoThreshold').value) || 16.0;
+      state.hpMaxThreshold = parseFloat(document.getElementById('cfgHpMax').value) || 38.0;
+      state.kwhPrice = parseFloat(document.getElementById('cfgKwhPrice').value) || 0.18;
+
+      toggleSettingsModal(false);
+      addLog('OK', `Consignes GTB PAC Air-Air mises à jour (Ambiance Froid: ${state.coolSetpoint}°C, Chaud: ${state.heatSetpoint}°C).`);
+      computeSimulationStep(0);
+      updateUI();
+    }
+
+    function exportInterventionPDF() {
+      const reportArea = document.getElementById('printReportArea');
+      const nowStr = new Date().toLocaleString('fr-FR');
+      const correctCount = Object.values(state.completedCases).filter(c => c.correct).length;
+
+      const logsHtml = state.logs.slice(0, 12).map(l => `
+        <tr>
+          <td style="padding:4px 8px; border-bottom:1px solid #e2e8f0; font-family:monospace;">${l.time}</td>
+          <td style="padding:4px 8px; border-bottom:1px solid #e2e8f0; font-weight:bold;">${l.level}</td>
+          <td style="padding:4px 8px; border-bottom:1px solid #e2e8f0;">${l.message}</td>
+        </tr>
+      `).join('');
+
+      reportArea.innerHTML = `
+        <div style="font-family: Inter, sans-serif; color: #0f172a;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0284c7; padding-bottom:12px; margin-bottom:20px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:44px; height:44px; border-radius:10px; background:#000000; overflow:hidden; flex-shrink:0;">
+                <svg width="44" height="44" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="120" height="120" fill="#000000"/>
+                  <g fill="none" stroke="#00b4d8" stroke-width="0.7" opacity="0.6">
+                    <path d="M -8 58 C 14 44, 34 74, 58 76 C 82 78, 98 54, 128 48"/>
+                    <path d="M -8 63 C 16 49, 36 79, 60 81 C 84 83, 100 59, 128 53"/>
+                    <path d="M -8 68 C 18 54, 38 84, 62 86 C 86 88, 102 64, 128 58"/>
+                    <path d="M -8 73 C 20 59, 40 89, 64 91 C 88 93, 104 69, 128 63"/>
+                    <path d="M -8 78 C 22 64, 42 94, 66 96 C 90 98, 106 74, 128 68"/>
+                  </g>
+                  <g fill="#06b6d4">
+                    <path d="M 14 42 H 26 C 37 42, 43 49, 43 60 C 43 71, 37 78, 26 78 H 14 V 62.5 H 21 V 70.5 H 25.5 C 31.5 70.5, 35 66.5, 35 60 C 35 53.5, 31.5 49.5, 25.5 49.5 H 21 V 58.5 H 14 Z"/>
+                    <path d="M 48 42 H 71 V 49.5 H 55.5 V 56.2 H 67.5 V 63.5 H 55.5 V 70.5 H 71 V 78 H 48 Z"/>
+                    <polygon points="75,42 84.5,42 91.5,53.5 99.5,40.5 109,40.5 96.5,59.5 108.5,78 99,78 91.5,65.5 83.5,78 74,78 86.5,59.5"/>
+                  </g>
+                </svg>
+              </div>
+              <div>
+                <h1 style="font-size:20px; font-weight:800; margin:0;">RAPPORT D'INTERVENTION & RELEVÉ GTB PAC AIR-AIR</h1>
+                <p style="font-size:12px; color:#475569; margin:4px 0 0 0;">Supervision GTB Frigorifique Réversible AIR-AIR — Dexforma • Circuit DX R32</p>
+              </div>
+            </div>
+            <div style="text-align:right; font-size:12px; font-family:monospace;">
+              <div><strong>Date :</strong> ${nowStr}</div>
+              <div><strong>Statut :</strong> ${state.safetyLatched ? 'DÉFAUT VERROUILLÉ' : 'EN SERVICE'}</div>
+            </div>
+          </div>
+
+          <h2 style="font-size:14px; text-transform:uppercase; color:#0369a1; margin-bottom:8px;">1. Conditions d'Exploitation & Télémesures Frigorifiques DX</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:20px;">
+            <tr style="background:#f1f5f9;">
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Régime Thermique Actif</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.effectiveCycle === 'COOL' ? 'FROID DX (Climatisation)' : 'CHAUD (Pompe à Chaleur Air-Air)'}</td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Mode Bâtiment</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.buildingMode}</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Température Extérieure</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.extTemp.toFixed(1)} °C</td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Régime Compresseur</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.compSpeed} %</td>
+            </tr>
+            <tr style="background:#f1f5f9;">
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Haute Pression (HP) / T° Cond.</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.hpPressure} bar / ${state.condTemp} °C</td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Basse Pression (BP) / T° Évap.</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.bpPressure} bar / ${state.evapTemp} °C</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Surchauffe / Sous-refroid.</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.superheat} K / ${state.subcooling} K</td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Ouverture Détendeur EEV</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.eevOpening} %</td>
+            </tr>
+            <tr style="background:#f1f5f9;">
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>T° Air Soufflé / Reprise DX</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.airSupplyTemp} °C / ${state.airReturnTemp} °C (ΔT ${state.airDeltaT} K)</td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Débit Air & EER / COP</strong></td>
+              <td style="padding:6px 8px; border:1px solid #cbd5e1;">${state.airFlow.toLocaleString('fr-FR')} m³/h • <strong>${state.cop}</strong> (${state.thermalPowerKw} kW)</td>
+            </tr>
+          </table>
+
+          <h2 style="font-size:14px; text-transform:uppercase; color:#0369a1; margin-bottom:8px;">2. Journal Récent des Événements & Alarmes GTB</h2>
+          <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:20px;">
+            <thead>
+              <tr style="background:#e2e8f0; text-align:left;">
+                <th style="padding:5px 8px;">Heure</th>
+                <th style="padding:5px 8px;">Niveau</th>
+                <th style="padding:5px 8px;">Événement</th>
+              </tr>
+            </thead>
+            <tbody>${logsHtml}</tbody>
+          </table>
+
+          <div style="display:flex; justify-content:space-between; font-size:12px; border-top:1px solid #cbd5e1; padding-top:12px;">
+            <div><strong>Évaluation Module Cas Pratiques Air-Air :</strong> ${correctCount} / 10 validés</div>
+            <div><strong>Visa Technicien CVC / Frigoriste :</strong> _______________________</div>
+          </div>
+        </div>
+      `;
+
+      addLog('INFO', "Génération du rapport d'intervention PDF PAC Air-Air lancée.");
+      window.print();
+    }
+
+    // =========================================================================
+    // 11. INITIALISATION AU CHARGEMENT DE LA PAGE
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Écouteur curseur température extérieure
+      const slider = document.getElementById('extTempSlider');
+      slider.addEventListener('input', (e) => {
+        state.extTemp = parseFloat(e.target.value);
+        document.getElementById('extTempDisplay').textContent = `${state.extTemp > 0 ? '+' : ''}${state.extTemp.toFixed(1)} °C`;
+        computeSimulationStep(0);
+        updateUI();
+      });
+
+      initCharts();
+      addLog('OK', "Initialisation Supervision GTB Dexforma — Communication automate Modbus/BACnet active.");
+      selectOrgan('compressor');
+      renderTrainingModule();
+
+      // Amorçage de l'historique graphique avec 8 points initiaux
+      for (let i = 0; i < 8; i++) {
+        computeSimulationStep(1.5);
+        pushChartData();
+      }
+      updateUI();
+
+      // Boucle temps réel (1.5s)
+      setInterval(() => {
+        if (!state.simPaused) {
+          computeSimulationStep(1.5);
+          pushChartData();
+        }
+        updateUI();
+      }, 1500);
+
+      // Animation cinématique fluide vilebrequin + bielle + piston (requestAnimationFrame)
+      startCompressorPistonLoop();
+    });
+
+    function startCompressorPistonLoop() {
+      const cx = 355;
+      const cy = 226;
+      const crankRadius = 5.5;
+      const rodLength = 18.0;
+      const baseWristY = 202.5;
+
+      const crankArm = document.getElementById('compCrankArm');
+      const crankPin = document.getElementById('compCrankPin');
+      const conRod = document.getElementById('compConRod');
+      const pistonHead = document.getElementById('compPistonHead');
+      const chamberGas = document.getElementById('compChamberGas');
+      const valveSuc = document.getElementById('compValveSuc');
+      const valveDis = document.getElementById('compValveDis');
+
+      let theta = 0;
+      let lastTime = performance.now();
+
+      function step(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const isRunning = !state.safetyLatched && state.compSpeed > 0;
+        if (isRunning && crankArm && crankPin && conRod && pistonHead) {
+          // Vitesse angulaire proportionnelle au régime compresseur (visuellement lisible : ~1.2 à 4.2 tr/s)
+          const omega = (1.2 + (state.compSpeed / 100) * 3.0) * Math.PI * 2;
+          theta = (theta + omega * dt) % (Math.PI * 2);
+
+          // Position du maneton sur le vilebrequin (0 = Point Mort Haut)
+          const pinX = cx + crankRadius * Math.sin(theta);
+          const pinY = cy - crankRadius * Math.cos(theta);
+
+          // Cinématique exacte bielle-manivelle : wristY = pinY - sqrt(L^2 - (pinX - cx)^2)
+          const dx = pinX - cx;
+          const wristY = pinY - Math.sqrt(Math.max(1, rodLength * rodLength - dx * dx));
+          const pistonOffsetY = wristY - baseWristY;
+
+          crankArm.setAttribute('x2', pinX.toFixed(2));
+          crankArm.setAttribute('y2', pinY.toFixed(2));
+          crankPin.setAttribute('cx', pinX.toFixed(2));
+          crankPin.setAttribute('cy', pinY.toFixed(2));
+
+          conRod.setAttribute('x1', pinX.toFixed(2));
+          conRod.setAttribute('y1', pinY.toFixed(2));
+          conRod.setAttribute('x2', cx.toFixed(2));
+          conRod.setAttribute('y2', wristY.toFixed(2));
+
+          pistonHead.setAttribute('transform', `translate(0, ${pistonOffsetY.toFixed(2)})`);
+
+          // Volume et teinte de la chambre de compression (0..PI = descente aspiration BP, PI..2PI = montée compression/refoulement HP)
+          const pistonTopY = 198 + pistonOffsetY;
+          const chamberHeight = Math.max(2, pistonTopY - 189);
+          chamberGas.setAttribute('height', chamberHeight.toFixed(2));
+
+          const isDownstroke = Math.sin(theta) > 0; // Descente : admission BP
+          const compressionRatio = Math.max(0, Math.min(1, (11 - chamberHeight) / 9));
+
+          if (isDownstroke) {
+            // Phase d'aspiration BP (bleu/cyan)
+            chamberGas.setAttribute('fill', '#38bdf8');
+            chamberGas.setAttribute('opacity', '0.38');
+            valveSuc.setAttribute('y2', '190.5');
+            valveSuc.setAttribute('stroke', '#38bdf8');
+            valveDis.setAttribute('y2', '188');
+            valveDis.setAttribute('stroke', '#7f1d1d');
+          } else {
+            // Phase de compression -> refoulement HP (transition vers rouge)
+            const isDischarge = compressionRatio > 0.62;
+            chamberGas.setAttribute('fill', isDischarge ? '#ef4444' : '#f59e0b');
+            chamberGas.setAttribute('opacity', (0.35 + compressionRatio * 0.45).toFixed(2));
+            valveSuc.setAttribute('y2', '188');
+            valveSuc.setAttribute('stroke', '#1e3a8a');
+            valveDis.setAttribute('y2', isDischarge ? '185.5' : '188');
+            valveDis.setAttribute('stroke', isDischarge ? '#ef4444' : '#991b1b');
+          }
+        } else if (!isRunning && valveSuc && valveDis && chamberGas) {
+          // Arrêt net en sécurité : clapets fermés
+          valveSuc.setAttribute('y2', '188');
+          valveDis.setAttribute('y2', '188');
+          chamberGas.setAttribute('fill', '#64748b');
+          chamberGas.setAttribute('opacity', '0.25');
+        }
+
+        requestAnimationFrame(step);
+      }
+
+      requestAnimationFrame(step);
+    }
+  </script>
+</body>
+</html>
